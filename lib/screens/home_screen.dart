@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:tcgp_trading_app/auth/profile_service.dart';
 import 'package:tcgp_trading_app/models/card.dart';
 import 'package:tcgp_trading_app/models/home_mode.dart';
 import 'package:tcgp_trading_app/services/card_service.dart';
@@ -81,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _cardsFuture = CardService().getAllCards();
     _collectionStore.addListener(_onCollectionChanged);
     _collectionStore
-        .load()
+        .ensureLoaded()
         .catchError((e) => debugPrint('Failed to load user cards: $e'));
   }
 
@@ -336,15 +335,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     final modeBefore = _currentMode;
-    final preferredLanguage = await ProfileService().getPreferredLanguage();
+    final draft = await _collectionStore.draft();
     // The user moved on (or tapped twice) while it loaded.
     if (!mounted || _currentMode != modeBefore) return;
     setState(() {
       _currentMode = HomeMode.edit;
-      _draft = CollectionDraft(
-        _collectionStore.collection,
-        preferredLanguage: preferredLanguage,
-      );
+      _draft = draft;
     });
   }
 

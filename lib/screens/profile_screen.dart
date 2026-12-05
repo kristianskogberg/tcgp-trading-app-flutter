@@ -106,8 +106,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   void _onCardsChanged() {
-    if (!mounted) return;
-    if (!_editing) _loadCards();
+    if (!mounted || _editing) return;
+    _showCollection().catchError(
+        (Object e) => debugPrint('Failed to show the collection: $e'));
   }
 
   void _onFieldChanged() {
@@ -145,10 +146,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     if (!mounted) return;
     setState(() => _loadingCards = true);
     try {
-      await _collectionStore.load();
-      final allCards = await CardService().getAllCards();
-      if (!mounted) return;
-      setState(() => _setCollectionCards(_collectionStore.collection, allCards));
+      await _collectionStore.ensureLoaded();
+      await _showCollection();
     } catch (e) {
       debugPrint('Failed to load cards: $e');
       if (mounted) {
@@ -159,6 +158,13 @@ class _ProfileScreenState extends State<ProfileScreen>
     } finally {
       if (mounted) setState(() => _loadingCards = false);
     }
+  }
+
+  /// Shows the user's own collection as it is in the store now.
+  Future<void> _showCollection() async {
+    final allCards = await CardService().getAllCards();
+    if (!mounted) return;
+    setState(() => _setCollectionCards(_collectionStore.collection, allCards));
   }
 
   Future<void> _loadOtherProfile() async {

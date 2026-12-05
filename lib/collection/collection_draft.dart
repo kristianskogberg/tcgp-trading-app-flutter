@@ -47,6 +47,9 @@ class CollectionDraft {
   // Queries
   // ---------------------------------------------------------------------------
 
+  /// The saved collection this draft's changes apply to.
+  Collection get saved => _saved;
+
   CardState stateOf(String cardId) =>
       _changes[cardId] ?? _saved.stateOf(cardId);
 

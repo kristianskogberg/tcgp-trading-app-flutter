@@ -1,27 +1,48 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tcgp_trading_app/auth/profile_service.dart';
 import 'package:tcgp_trading_app/collection/collection.dart';
+import 'package:tcgp_trading_app/collection/collection_draft.dart';
 import 'package:tcgp_trading_app/collection/collection_rows.dart';
-import 'package:tcgp_trading_app/utils/async_utils.dart';
+import 'package:tcgp_trading_app/collection/collection_source.dart';
+import 'package:tcgp_trading_app/collection/supabase_collection_source.dart';
 
-/// Holds the signed-in user's [Collection], keeps it cached on the device and
-/// is the only place that reads or writes collection rows in Supabase.
+/// Holds the signed-in user's [Collection]. It loads it once per signed-in
+/// user, shows the device cache first and keeps it fresh, saves changes and
+/// hands out Collection drafts. It is the only way the app reads or writes
+/// collections.
+///
+/// Listeners are notified only when [collection] changes value, so a listener
+/// may call any method here without looping.
 class CollectionStore extends ChangeNotifier {
-  static final CollectionStore _instance = CollectionStore._internal();
+  static final CollectionStore _instance = CollectionStore.withDependencies(
+    source: SupabaseCollectionSource(),
+    currentUserId: () => Supabase.instance.client.auth.currentUser?.id,
+    preferredLanguage: () => ProfileService().getPreferredLanguage(),
+  );
+
+  /// The app's store, backed by Supabase.
   factory CollectionStore() => _instance;
-  CollectionStore._internal();
 
-  final SupabaseClient _client = Supabase.instance.client;
+  CollectionStore.withDependencies({
+    required CollectionSource source,
+    required String? Function() currentUserId,
+    required Future<String?> Function() preferredLanguage,
+    Future<SharedPreferences> Function() preferences =
+        SharedPreferences.getInstance,
+  })  : _source = source,
+        _currentUserId = currentUserId,
+        _preferredLanguage = preferredLanguage,
+        _preferences = preferences;
 
-  Collection _collection = Collection();
+  final CollectionSource _source;
+  final String? Function() _currentUserId;
+  final Future<String?> Function() _preferredLanguage;
+  final Future<SharedPreferences> Function() _preferences;
 
-  /// The signed-in user's collection as last loaded or saved.
-  Collection get collection => _collection;
-
-  bool _loaded = false;
-  String? _loadedUserId;
   static const _cacheKey = 'cached_collection_v1';
   static const _cacheUserKey = 'cached_collection_user_id';
   static const _legacyCacheKeys = [
@@ -31,94 +52,64 @@ class CollectionStore extends ChangeNotifier {
     'cached_trade_conditions_v2',
   ];
 
-  Future<void> _persistCache() async {
-    final prefs = await SharedPreferences.getInstance();
-    final userId = _client.auth.currentUser?.id;
-    await prefs.setString(_cacheKey, jsonEncode(collectionToCache(_collection)));
-    if (userId != null) {
-      await prefs.setString(_cacheUserKey, userId);
-    }
+  Collection _collection = Collection();
+
+  /// The collection listeners were last notified of.
+  Collection _published = Collection();
+
+  /// Whose collection [_collection] is, or null before the first load.
+  String? _userId;
+
+  Future<void>? _firstLoad;
+  Future<void>? _fetching;
+  String? _fetchingFor;
+
+  /// Bumped whenever [_collection] changes other than by a fetch, so that a
+  /// fetch that started earlier is discarded instead of undoing the change.
+  int _generation = 0;
+
+  /// The signed-in user's collection as last loaded or saved.
+  Collection get collection => _collection;
+
+  /// Loads the signed-in user's collection, once per signed-in user: repeat
+  /// calls cost nothing. Completes when a collection is available, from the
+  /// device cache or the server. With a cache, the server is re-read in the
+  /// background. Throws only if there is no cache and the server read fails.
+  /// A later call then tries again.
+  Future<void> ensureLoaded() {
+    final userId = _currentUserId();
+    if (userId == null) return Future.value();
+    if (userId != _userId) _startOver(userId);
+    return _firstLoad ??= _loadFirst(userId);
   }
 
-  Future<void> _loadCache() async {
-    final prefs = await SharedPreferences.getInstance();
-    final cachedUserId = prefs.getString(_cacheUserKey);
-    final currentUserId = _client.auth.currentUser?.id;
-
-    if (_loaded && _loadedUserId == currentUserId) return;
-
-    _collection = Collection();
-    for (final key in _legacyCacheKeys) {
-      await prefs.remove(key);
-    }
-
-    // Discard cache if it belongs to a different user
-    if (cachedUserId != null && cachedUserId != currentUserId) {
-      await prefs.remove(_cacheKey);
-      await prefs.remove(_cacheUserKey);
-      _loaded = true;
-      _loadedUserId = currentUserId;
-      return;
-    }
-
-    final raw = prefs.getString(_cacheKey);
-    if (raw != null) {
-      try {
-        _collection =
-            collectionFromCache(jsonDecode(raw) as Map<String, dynamic>);
-      } catch (e) {
-        debugPrint('Failed to decode cached collection: $e');
-      }
-    }
-    _loaded = true;
-    _loadedUserId = currentUserId;
-  }
-
-  /// Loads the signed-in user's collection, from the device cache when it
-  /// has one unless [forceRefresh] is set.
-  Future<void> load({bool forceRefresh = false}) async {
-    final user = _client.auth.currentUser;
-    if (user == null) return;
-
-    final before = _collection;
-    await _loadCache();
-    if (!forceRefresh &&
-        (_collection.wishlist.isNotEmpty || _collection.listings.isNotEmpty)) {
-      // Only when the cache changed it: listeners call load() themselves, so
-      // notifying on every call loops.
-      if (!identical(_collection, before)) notifyListeners();
-      return;
-    }
-
-    final cardRows = await withTimeout(_client
-        .from('user_cards')
-        .select('card_id, type, language')
-        .eq('user_id', user.id));
-
-    var conditionRows = <Map<String, dynamic>>[];
+  /// Re-reads the signed-in user's collection from the server. Concurrent
+  /// calls share one read. Never throws: a failed read is logged and the
+  /// collection stays as it was.
+  Future<void> refresh() async {
+    final userId = _currentUserId();
+    if (userId == null) return;
     try {
-      conditionRows = await withTimeout(_client
-          .from('trade_conditions')
-          .select('listed_card_id, wanted_card_id, wanted_language')
-          .eq('user_id', user.id));
+      if (userId != _userId || _firstLoad == null) {
+        await ensureLoaded();
+      } else {
+        await _fetch(userId);
+      }
     } catch (e) {
-      // Table may not exist yet - conditions will work from cache only
-      debugPrint('Failed to load trade conditions: $e');
+      debugPrint('Failed to refresh the collection: $e');
     }
-
-    _collection =
-        collectionFromRows(cardRows: cardRows, conditionRows: conditionRows);
-    await _persistCache();
-    notifyListeners();
   }
 
-  /// Fetches another user's collection. Trade conditions are not included.
-  Future<Collection> fetchCollectionOf(String userId) async {
-    final cardRows = await withTimeout(_client
-        .from('user_cards')
-        .select('card_id, type, language')
-        .eq('user_id', userId));
-    return collectionFromRows(cardRows: cardRows, conditionRows: const []);
+  /// A Collection draft of [collection] in the user's Preferred language, or
+  /// [fallbackPreferredLanguage] if they have none.
+  Future<CollectionDraft> draft() async {
+    String? language;
+    try {
+      language = await _preferredLanguage();
+    } catch (e) {
+      debugPrint('Failed to read the preferred language: $e');
+    }
+    return CollectionDraft(_collection, preferredLanguage: language);
   }
 
   /// Saves the [changes] of a Collection draft in one atomic call and, on
@@ -126,44 +117,138 @@ class CollectionStore extends ChangeNotifier {
   /// reloading. Throws if the save fails; nothing is changed then.
   Future<void> commit(Map<String, CardState> changes) async {
     if (changes.isEmpty) return;
-    if (_client.auth.currentUser == null) {
-      throw Exception('No authenticated user');
-    }
+    final userId = _currentUserId();
+    if (userId == null) throw Exception('No authenticated user');
 
-    // See supabase/save_collection_changes.sql.
-    await withTimeout(_client.rpc('save_collection_changes', params: {
-      'p_changes': changesToSavePayload(changes),
-    }));
-
+    await _source.save(changes);
+    _generation++;
+    // Not loaded yet: the first load reads the saved collection.
+    if (userId != _userId) return;
     _collection = _collection.withChanges(changes);
-    await _persistCache();
-    notifyListeners();
+    _publish();
+    await _writeCache(userId, _collection);
   }
 
-  // ---------------------------------------------------------------------------
-  // Account
-  // ---------------------------------------------------------------------------
+  /// Another user's collection, read from the server. Trade conditions are
+  /// not included.
+  Future<Collection> fetchCollectionOf(String userId) =>
+      _source.fetch(userId, withTradeConditions: false);
 
+  /// Removes every wishlist entry and listing of the signed-in user.
   Future<void> deleteAll() async {
-    final user = _client.auth.currentUser;
-    if (user == null) return;
-    await withTimeout(
-        _client.from('user_cards').delete().eq('user_id', user.id));
+    final userId = _currentUserId();
+    if (userId == null) return;
+    await _source.deleteAll(userId);
+    _generation++;
+    if (userId != _userId) return;
     _collection = Collection();
-    await _persistCache();
-    notifyListeners();
+    _publish();
+    await _writeCache(userId, _collection);
   }
 
+  /// Forgets the collection and its device cache, as on sign-out.
   Future<void> clearCache() async {
+    _generation++;
+    _userId = null;
+    _firstLoad = null;
+    _fetching = null;
     _collection = Collection();
-    _loaded = false;
-    _loadedUserId = null;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _preferences();
     await prefs.remove(_cacheKey);
     await prefs.remove(_cacheUserKey);
     for (final key in _legacyCacheKeys) {
       await prefs.remove(key);
     }
+    _publish();
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /// Drops the previous user's collection without notifying: the first load
+  /// notifies once it knows what to show.
+  void _startOver(String userId) {
+    _generation++;
+    _userId = userId;
+    _firstLoad = null;
+    // A fetch still in flight will be discarded, so don't share it.
+    _fetching = null;
+    _collection = Collection();
+  }
+
+  Future<void> _loadFirst(String userId) async {
+    try {
+      final cached = await _readCache(userId);
+      if (userId != _userId) return;
+      if (cached != null) {
+        _collection = cached;
+        _publish();
+        unawaited(refresh());
+        return;
+      }
+      _publish();
+      await _fetch(userId);
+    } catch (_) {
+      if (userId == _userId) _firstLoad = null;
+      rethrow;
+    }
+  }
+
+  Future<void> _fetch(String userId) {
+    if (_fetching case final fetching? when _fetchingFor == userId) {
+      return fetching;
+    }
+    late final Future<void> fetching;
+    fetching = _fetchOnce(userId).whenComplete(() {
+      if (identical(_fetching, fetching)) _fetching = null;
+    });
+    _fetching = fetching;
+    _fetchingFor = userId;
+    return fetching;
+  }
+
+  Future<void> _fetchOnce(String userId) async {
+    final generation = _generation;
+    final fetched = await _source.fetch(userId, withTradeConditions: true);
+    if (generation != _generation || userId != _userId) return;
+    _collection = fetched;
+    _publish();
+    await _writeCache(userId, fetched);
+  }
+
+  void _publish() {
+    if (_collection == _published) return;
+    _published = _collection;
     notifyListeners();
+  }
+
+  /// [userId]'s cached collection, or null if the device has none for them.
+  Future<Collection?> _readCache(String userId) async {
+    try {
+      final prefs = await _preferences();
+      for (final key in _legacyCacheKeys) {
+        await prefs.remove(key);
+      }
+      if (prefs.getString(_cacheUserKey) != userId) {
+        await prefs.remove(_cacheKey);
+        await prefs.remove(_cacheUserKey);
+        return null;
+      }
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null) return null;
+      return collectionFromCache(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Failed to read the cached collection: $e');
+      return null;
+    }
+  }
+
+  Future<void> _writeCache(String userId, Collection collection) async {
+    try {
+      final prefs = await _preferences();
+      await prefs.setString(_cacheKey, jsonEncode(collectionToCache(collection)));
+      await prefs.setString(_cacheUserKey, userId);
+    } catch (e) {
+      debugPrint('Failed to cache the collection: $e');
+    }
   }
 }

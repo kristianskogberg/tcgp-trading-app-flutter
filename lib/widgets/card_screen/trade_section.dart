@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:tcgp_trading_app/auth/profile_service.dart';
 import 'package:tcgp_trading_app/config/app_colors.dart';
 import 'package:tcgp_trading_app/models/card.dart';
 import 'package:tcgp_trading_app/screens/chat_screen.dart';
@@ -111,7 +110,7 @@ class _TradeSectionState extends State<TradeSection> {
   @override
   void initState() {
     super.initState();
-    _collectionStore.load().catchError((Object e) {
+    _collectionStore.ensureLoaded().catchError((Object e) {
       debugPrint('Failed to load user cards in trade section: $e');
     });
   }
@@ -547,22 +546,20 @@ class _TradeSectionState extends State<TradeSection> {
     _openingTradePreview = true;
     final TradeMatch? proposal;
     try {
-      final preferredLanguage = await ProfileService().getPreferredLanguage();
+      final draft = await _collectionStore.draft();
       if (!mounted) return;
-      final collection = _collection;
       proposal = await showDialog<TradeMatch>(
         context: context,
         // Closed only by its buttons, which are disabled while saving.
         barrierDismissible: false,
         builder: (_) => _TradePreviewDialog(
           match: match,
-          collection: collection,
+          draft: draft,
           completion: MatchCompletion.of(
             match,
-            collection,
-            preferredLanguage: preferredLanguage ?? fallbackPreferredLanguage,
+            draft.saved,
+            preferredLanguage: draft.preferredLanguage,
           ),
-          preferredLanguage: preferredLanguage,
           currentCollection: () => _collectionStore.collection,
           save: _collectionStore.commit,
           onCollectionSaved: widget.onCollectionSaved,
@@ -609,16 +606,14 @@ class _TradeSectionState extends State<TradeSection> {
   }
 
   Future<void> _openEditCardDialog(CollectionItemKind kind) async {
-    final preferredLanguage = await ProfileService().getPreferredLanguage();
+    var draft = await _collectionStore.draft();
     if (!mounted) return;
     final cardId = widget.card.id;
-    final saved = _collection.stateOf(cardId);
+    final saved = draft.saved.stateOf(cardId);
     final isWishlist = kind == CollectionItemKind.wishlist;
     final isEditing = isWishlist ? saved is Wishlisted : saved is Listed;
 
     // The dialog opens with the card already turned on as [kind].
-    var draft =
-        CollectionDraft(_collection, preferredLanguage: preferredLanguage);
     if (!isEditing) {
       draft = isWishlist
           ? draft.toggleWishlist(cardId)
@@ -681,21 +676,21 @@ class _LanguageTag extends StatelessWidget {
 /// that save fails. Pops with the trade match to propose, or null.
 class _TradePreviewDialog extends StatefulWidget {
   final TradeMatch match;
-  final Collection collection;
-  final MatchCompletion completion;
-  final String? preferredLanguage;
 
-  /// The saved collection now, which may have changed since [collection]
-  /// was read.
+  /// A draft of the collection as it was when the dialog opened.
+  final CollectionDraft draft;
+  final MatchCompletion completion;
+
+  /// The saved collection now, which may have changed since [draft] was
+  /// made.
   final Collection Function() currentCollection;
   final Future<void> Function(Map<String, CardState>) save;
   final VoidCallback onCollectionSaved;
 
   const _TradePreviewDialog({
     required this.match,
-    required this.collection,
+    required this.draft,
     required this.completion,
-    required this.preferredLanguage,
     required this.currentCollection,
     required this.save,
     required this.onCollectionSaved,
@@ -724,8 +719,7 @@ class _TradePreviewDialogState extends State<_TradePreviewDialog> {
       // dropped rather than overwriting a card the user never saw.
       final changes = _completion
           .addTo(
-            CollectionDraft(widget.collection,
-                preferredLanguage: widget.preferredLanguage),
+            widget.draft,
             addListing: addListing,
             addWishlistEntry: addWishlistEntry,
           )
@@ -758,7 +752,7 @@ class _TradePreviewDialogState extends State<_TradePreviewDialog> {
     final match = widget.match;
     final send = match.send;
     final receive = match.receive;
-    final collection = widget.collection;
+    final collection = widget.draft.saved;
     final listing = _completion.listing;
     final wishlistEntry = _completion.wishlistEntry;
 
