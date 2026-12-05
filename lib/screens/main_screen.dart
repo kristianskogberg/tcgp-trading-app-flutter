@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tcgp_trading_app/auth/profile_service.dart';
+import 'package:tcgp_trading_app/collection/collection_store.dart';
 import 'package:tcgp_trading_app/screens/conversations_screen.dart';
 import 'package:tcgp_trading_app/screens/home_screen.dart';
 import 'package:tcgp_trading_app/screens/optional_link_screen.dart';
@@ -77,6 +78,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       ProfileService()
           .updateLastActive()
           .catchError((e) => debugPrint('Failed to update last_active: $e'));
+      CollectionStore().refresh();
       _checkUnread();
     }
   }

@@ -225,4 +225,37 @@ class Collection {
   /// Whether [cardId] is a trade condition on any of the user's listings.
   bool isTradeConditionTarget(String cardId) => _listings.values
       .any((l) => l.tradeConditions.any((c) => c.cardId == cardId));
+
+  /// Two collections are equal when they have the same wishlist entries and
+  /// listings, in the same languages with the same trade conditions.
+  @override
+  bool operator ==(Object other) =>
+      other is Collection &&
+      _sameEntries(_wishlist, other._wishlist,
+          (a, b) => setEquals(a.languages, b.languages)) &&
+      _sameEntries(
+          _listings,
+          other._listings,
+          (a, b) =>
+              a.language == b.language &&
+              sameTradeConditions(a.tradeConditions, b.tradeConditions));
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAllUnordered(_wishlist.keys),
+        Object.hashAllUnordered(_listings.keys),
+      );
+}
+
+bool _sameEntries<T>(
+  Map<String, T> a,
+  Map<String, T> b,
+  bool Function(T, T) same,
+) {
+  if (a.length != b.length) return false;
+  for (final MapEntry(:key, :value) in a.entries) {
+    final other = b[key];
+    if (other == null || !same(value, other)) return false;
+  }
+  return true;
 }

@@ -89,4 +89,57 @@ void main() {
       expect(changed.stateOf('A1-002'), collection.stateOf('A1-002'));
     });
   });
+
+  group('equality', () {
+    Collection collection({String listingLanguage = 'JPN'}) => Collection(
+          wishlist: [
+            WishlistEntry(cardId: 'A1-001', languages: {'ENG', 'FRA'}),
+          ],
+          listings: [
+            Listing(
+              cardId: 'A1-002',
+              language: listingLanguage,
+              tradeConditions: [
+                TradeCondition(cardId: 'A1-003', languages: {'ANY'}),
+                TradeCondition(cardId: 'A1-004', languages: {'ENG'}),
+              ],
+            ),
+          ],
+        );
+
+    test('collections with the same cards, languages and trade conditions '
+        'are equal, in any order', () {
+      final reordered = Collection(
+        wishlist: [
+          WishlistEntry(cardId: 'A1-001', languages: {'FRA', 'ENG'}),
+        ],
+        listings: [
+          Listing(
+            cardId: 'A1-002',
+            language: 'JPN',
+            tradeConditions: [
+              TradeCondition(cardId: 'A1-004', languages: {'ENG'}),
+              TradeCondition(cardId: 'A1-003', languages: {'ANY'}),
+            ],
+          ),
+        ],
+      );
+
+      expect(reordered, collection());
+      expect(reordered.hashCode, collection().hashCode);
+    });
+
+    test('any difference makes collections unequal', () {
+      expect(collection(listingLanguage: 'FRA'), isNot(collection()));
+      expect(
+        collection().withChanges({'A1-002': Listed('JPN')}),
+        isNot(collection()),
+      );
+      expect(
+        collection().withChanges({'A1-001': Wishlisted({'ENG'})}),
+        isNot(collection()),
+      );
+      expect(Collection(), isNot(collection()));
+    });
+  });
 }
