@@ -99,7 +99,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (_) => _DestructiveActionDialog(
           title: 'Sign Out',
           description:
-              'Signing out will permanently delete all your data, including your profile, wishlist, and listings. This cannot be undone.',
+              'Signing out will permanently delete all your data, including your profile, wishlist, and listings. To avoid losing your data, consider linking your account to an email or Google account before signing out.',
           loadingText: 'Signing out...',
           confirmLabel: 'Sign out',
           accentColor: Colors.redAccent,
