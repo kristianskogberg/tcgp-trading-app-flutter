@@ -69,3 +69,9 @@ _Avoid_: confirmed trade, finished trade, trade confirmation
 **Friend ID share**:
 A chat message carrying the sender's in-game Friend ID, so the other player can add them as a friend before trading.
 _Avoid_: friend ID message, FRIENDID
+
+### Supporting
+
+**Supporter**:
+A player who supports the app, which unlocks the supporter perks and shows the supporter mark on their profile and in the chat header, never in trade match lists or search results. A player is a Supporter from one source, the first one they got: a **purchase** of the supporter unlock, the **beta reward**, or the **launch offer** (the first 100 players to complete a trade within 7 days of launch). Only the server grants it. It is lost only when a purchase is refunded.
+_Avoid_: premium, pro, subscriber, donor

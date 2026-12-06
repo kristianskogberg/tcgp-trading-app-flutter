@@ -82,6 +82,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String _myPlayerName = '';
   String _myFriendId = '';
   bool _otherUserDeleted = false;
+  bool _otherIsSupporter = false;
 
   String? get _currentUserId => Supabase.instance.client.auth.currentUser?.id;
 
@@ -95,7 +96,15 @@ class _ChatScreenState extends State<ChatScreen> {
       onResume: _onAppResumed,
     );
     _loadMyPlayerName();
+    _loadOtherSupporterStatus();
     _initChat();
+  }
+
+  Future<void> _loadOtherSupporterStatus() async {
+    if (_otherUserId.isEmpty) return;
+    final isSupporter = await ProfileService().isSupporter(_otherUserId);
+    if (!mounted || !isSupporter) return;
+    setState(() => _otherIsSupporter = true);
   }
 
   Future<void> _loadMyPlayerName() async {
@@ -552,6 +561,7 @@ class _ChatScreenState extends State<ChatScreen> {
         displayIcon: _displayIcon,
         lastActiveAt: widget.tradeMatch?.lastActiveAt,
         onViewProfile: _viewOtherProfile,
+        isSupporter: _otherIsSupporter,
       ),
       body: Column(
         children: [
