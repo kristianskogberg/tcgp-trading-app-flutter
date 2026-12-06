@@ -20,7 +20,7 @@
 --      SELECT pg_get_constraintdef(oid) FROM pg_constraint
 --      WHERE conname = 'profiles_preferred_language_check';
 --    Expect one row listing the nine specific languages and no 'ANY'.
--- 4. Open supabase/preferred_language_verify.sql, put your own user id in
+-- 4. Open supabase/archive/preferred_language_verify.sql, put your own user id in
 --    it as the file says, and run it. It sets, clears and rejects preferred
 --    languages as you, checks every result, and rolls everything back at the
 --    end, so your profile is left exactly as it was. Expect one result row

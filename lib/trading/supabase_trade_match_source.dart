@@ -5,7 +5,7 @@ import 'package:tcgp_trading_app/trading/trade_match_source.dart';
 import 'package:tcgp_trading_app/utils/async_utils.dart';
 
 /// Reads trade matches and pending proposals through the RPCs in
-/// supabase/trade_matches_schema.sql, which apply every matching rule.
+/// supabase/archive/trade_matches_schema.sql, which apply every matching rule.
 class SupabaseTradeMatchSource implements TradeMatchSource {
   final SupabaseClient _client;
 

@@ -21,7 +21,7 @@
 -- 1. Paste this whole file into the SQL editor and run it. It runs in one
 --    transaction, so if anything fails nothing is changed. Running it again
 --    is safe.
--- 2. Open supabase/trade_completions_verify.sql, put two user ids in it as
+-- 2. Open supabase/archive/trade_completions_verify.sql, put two user ids in it as
 --    the file says, and run it. It proposes, accepts and completes trades as
 --    both users, checks every result and rolls everything back. Expect one
 --    result row reading "trade_completions: all checks passed".

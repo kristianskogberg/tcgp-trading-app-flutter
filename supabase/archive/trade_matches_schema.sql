@@ -8,7 +8,7 @@
 -- 1. Paste this whole file into the SQL editor and run it. It runs in one
 --    transaction, so if anything fails nothing is changed. Running it again
 --    is safe.
--- 2. Open supabase/trade_matches_verify.sql, put your own user id in it as
+-- 2. Open supabase/archive/trade_matches_verify.sql, put your own user id in it as
 --    the file says, and run it. It builds a few test players and cards'
 --    collections, checks every rule below as you, and rolls everything back
 --    at the end, so no data is left behind. Expect one result row reading

@@ -21,7 +21,7 @@
 -- 1. Paste this whole file into the SQL editor and run it. It runs in one
 --    transaction, so if anything fails nothing is changed. Running it again
 --    is safe.
--- 2. Open supabase/supporters_verify.sql, put two user ids in it as the file
+-- 2. Open supabase/archive/supporters_verify.sql, put two user ids in it as the file
 --    says, and run it. It checks every rule as both users and rolls
 --    everything back. Expect one result row reading
 --    "supporters: all checks passed".

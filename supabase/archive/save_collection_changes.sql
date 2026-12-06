@@ -15,7 +15,7 @@
 --      WHERE p.proname = 'save_collection_changes';
 --    Expect one row: prosecdef = true, anon_can_run = false,
 --    users_can_run = true.
--- 3. Open supabase/save_collection_changes_verify.sql, put your own user id
+-- 3. Open supabase/archive/save_collection_changes_verify.sql, put your own user id
 --    in it as the file says, and run it. It saves and rejects test edits as
 --    you, checks every result, and rolls everything back at the end, so your
 --    collection is left exactly as it was. Expect one result row reading

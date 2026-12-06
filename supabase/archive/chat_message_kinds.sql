@@ -24,7 +24,7 @@
 --    transaction, so if anything fails nothing is changed. Running it again
 --    is safe: the deletion in step 1 below only touches conversations that
 --    still have messages in the old string format.
--- 3. Open supabase/chat_message_kinds_verify.sql, put two user ids in it as
+-- 3. Open supabase/archive/chat_message_kinds_verify.sql, put two user ids in it as
 --    the file says, and run it. It sends and answers messages as both users,
 --    checks every result and rolls everything back. Expect one result row
 --    reading "chat_message_kinds: all checks passed".
