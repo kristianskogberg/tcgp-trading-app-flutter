@@ -142,23 +142,33 @@ Deno.serve(async (req) => {
 
     const senderName = senderProfile?.player_name ?? "Someone";
 
-    // Format notification body
+    // Format notification body from the message kind
+    // (supabase/chat_message_kinds.sql).
     let body: string;
     const content: string = typeof record.content === "string" ? record.content : "";
-    if (content.startsWith("TRADE:")) {
-      body = `${senderName} sent you a trade proposal`;
-    } else if (content.startsWith("TRADERESULT:accepted:")) {
-      body = `${senderName} accepted your trade!`;
-    } else if (content.startsWith("TRADERESULT:denied:")) {
-      body = `${senderName} denied your trade`;
-    } else if (content.startsWith("FRIENDID:")) {
-      body = `${senderName} shared their Friend ID`;
-    } else if (content.length > 0) {
-      const text =
-        content.length > 80 ? content.substring(0, 80) + "..." : content;
-      body = `${senderName}: ${text}`;
-    } else {
-      body = `${senderName} sent you a message`;
+    switch (record.kind) {
+      case "trade_proposal":
+        body = `${senderName} sent you a trade proposal`;
+        break;
+      case "trade_result":
+        body = record.payload?.outcome === "accepted"
+          ? `${senderName} accepted your trade!`
+          : `${senderName} denied your trade`;
+        break;
+      case "friend_id":
+        body = `${senderName} shared their Friend ID`;
+        break;
+      case "text":
+        if (content.length > 0) {
+          const text =
+            content.length > 80 ? content.substring(0, 80) + "..." : content;
+          body = `${senderName}: ${text}`;
+          break;
+        }
+        body = `${senderName} sent you a message`;
+        break;
+      default:
+        body = `${senderName} sent you a message`;
     }
 
     // Get FCM v1 access token

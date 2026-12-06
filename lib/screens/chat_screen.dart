@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tcgp_trading_app/chat/chat_message_content.dart';
+import 'package:tcgp_trading_app/config/app_colors.dart';
 import 'package:tcgp_trading_app/models/card.dart';
 import 'package:tcgp_trading_app/models/message.dart';
 import 'package:tcgp_trading_app/trading/trade_match.dart';
@@ -61,6 +63,7 @@ class _ChatScreenState extends State<ChatScreen> {
   RealtimeChannel? _channel;
   String? _error;
   final Set<String> _processingTradeIds = {};
+  bool _sendingProposal = false;
 
   Map<String, PocketCard> _cardMap = {};
   String _myPlayerName = '';
@@ -157,14 +160,14 @@ class _ChatScreenState extends State<ChatScreen> {
       _chatService.markConversationAsRead(conversationId).catchError(
           (e) => debugPrint('Failed to mark conversation as read: $e'));
 
-      // Auto-send trade message when opened from trade section
+      // Auto-send the trade proposal when opened from a trade match
       if (widget.tradeMatch case final match?) {
-        await _sendTradeMessage(
-          match.send.card.id,
-          match.send.language,
-          match.receive.card.id,
-          match.receive.language,
-        );
+        await _sendTradeProposal(TradeProposal(
+          offerCardId: match.send.card.id,
+          offerLanguage: match.send.language,
+          receiveCardId: match.receive.card.id,
+          receiveLanguage: match.receive.language,
+        ));
       }
     } catch (e) {
       debugPrint('ChatScreen._initChat error: $e');
@@ -216,33 +219,36 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _sendTradeMessage(
-    String offerCardId,
-    String offerLanguage,
-    String receiveCardId,
-    String receiveLanguage,
-  ) async {
-    if (_conversationId == null) return;
+  /// Sends [proposal]. On failure, offers to retry instead of leaving the
+  /// user thinking it was sent.
+  Future<void> _sendTradeProposal(TradeProposal proposal) async {
+    if (_conversationId == null || _sendingProposal) return;
+    _sendingProposal = true;
     try {
-      final message = await _chatService.sendTradeMessage(
-        _conversationId!,
-        offerCardId,
-        offerLanguage,
-        receiveCardId,
-        receiveLanguage,
-      );
-      if (!mounted) return;
-      if (!_messages.any((m) => m.id == message.id)) {
-        setState(() => _messages.insert(0, message));
-      }
+      final message = await _chatService.send(_conversationId!, proposal);
+      _onNewMessage(message);
     } catch (e) {
-      debugPrint('Failed to send trade message: $e');
+      debugPrint('Failed to send trade proposal: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: const Text("Couldn't send the trade proposal"),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(
+            label: 'Retry',
+            textColor: AppColors.primary,
+            onPressed: () => _sendTradeProposal(proposal),
+          ),
+        ));
+    } finally {
+      _sendingProposal = false;
     }
   }
 
   void _onNewMessage(Message message) {
     if (!mounted) return;
-    // Deduplicate (own messages already added from sendMessage response)
+    // Deduplicate (own messages also arrive through realtime)
     if (_messages.any((m) => m.id == message.id)) return;
     setState(() => _messages.insert(0, message));
   }
@@ -254,37 +260,20 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() => _messages[index] = message);
   }
 
-  Future<void> _respondToTrade(Message msg, String status) async {
+  Future<void> _respondToTrade(Message msg, TradeOutcome outcome) async {
     if (_processingTradeIds.contains(msg.id)) return;
     setState(() => _processingTradeIds.add(msg.id));
     try {
-      await _chatService.updateTradeStatus(msg.id, status);
-      if (!mounted) return;
-      // Only update locally after server confirms success
-      final parts = msg.content.split(':');
-      if (parts.length > 5) {
-        parts[5] = status;
-      } else {
-        parts.add(status);
-      }
-      _onUpdatedMessage(msg.copyWith(content: parts.join(':')));
-      // Send trade result message
-      if (_conversationId != null) {
-        final offerCardId = parts.length > 1 ? parts[1] : '';
-        final receiveCardId = parts.length > 3 ? parts[3] : '';
-        final confirmMsg = await _chatService.sendMessage(
-          _conversationId!,
-          'TRADERESULT:$status:$_myPlayerName:$offerCardId:$receiveCardId',
-        );
-        if (mounted && !_messages.any((m) => m.id == confirmMsg.id)) {
-          setState(() => _messages.insert(0, confirmMsg));
-        }
-      }
+      final (:proposal, :result) =
+          await _chatService.respondToTradeProposal(msg.id, outcome);
+      _onUpdatedMessage(proposal);
+      _onNewMessage(result);
     } catch (e) {
-      debugPrint('Failed to $status trade: $e');
+      debugPrint('Failed to answer trade proposal: $e');
       if (mounted) {
+        final verb = outcome == TradeOutcome.accepted ? 'accept' : 'deny';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to $status trade. Please try again.')),
+          SnackBar(content: Text('Failed to $verb trade. Please try again.')),
         );
       }
     } finally {
@@ -331,12 +320,9 @@ class _ChatScreenState extends State<ChatScreen> {
     _textController.clear();
 
     try {
-      final message = await _chatService.sendMessage(_conversationId!, text);
-      if (!mounted) return;
-      // Add if not already present (realtime might have delivered it first)
-      if (!_messages.any((m) => m.id == message.id)) {
-        setState(() => _messages.insert(0, message));
-      }
+      final message =
+          await _chatService.send(_conversationId!, TextMessage(text));
+      _onNewMessage(message);
     } catch (e) {
       if (!mounted) return;
       final errorMsg = e is Exception
@@ -351,14 +337,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _sendFriendIdMessage() async {
     if (_conversationId == null || _myFriendId.isEmpty) return;
     try {
-      final message = await _chatService.sendMessage(
-        _conversationId!,
-        'FRIENDID:$_myPlayerName:$_myFriendId',
-      );
-      if (!mounted) return;
-      if (!_messages.any((m) => m.id == message.id)) {
-        setState(() => _messages.insert(0, message));
-      }
+      final message =
+          await _chatService.send(_conversationId!, FriendIdShare(_myFriendId));
+      _onNewMessage(message);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -424,11 +405,9 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _sendQuickMessage(String text) async {
     if (_conversationId == null) return;
     try {
-      final message = await _chatService.sendMessage(_conversationId!, text);
-      if (!mounted) return;
-      if (!_messages.any((m) => m.id == message.id)) {
-        setState(() => _messages.insert(0, message));
-      }
+      final message =
+          await _chatService.send(_conversationId!, TextMessage(text));
+      _onNewMessage(message);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -554,48 +533,35 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildMessageBubble(Message msg) {
     final isMine = msg.senderId == _currentUserId;
+    final senderName = isMine ? _myPlayerName : _otherPlayerName;
 
-    if (msg.content.startsWith('TRADE:')) {
-      final parts = msg.content.split(':');
-      final offerCardId = parts.length > 1 ? parts[1] : '';
-      final offerLang = parts.length > 2 ? parts[2] : '';
-      final receiveCardId = parts.length > 3 ? parts[3] : '';
-      final receiveLang = parts.length > 4 ? parts[4] : '';
-      final status = parts.length > 5 ? parts[5] : 'pending';
+    switch (msg.body) {
+      case TradeProposal proposal:
+        return ChatTradeBubble(
+          isMine: isMine,
+          myPlayerName: _myPlayerName,
+          displayName: _otherPlayerName,
+          offerCard: _cardMap[proposal.offerCardId],
+          receiveCard: _cardMap[proposal.receiveCardId],
+          offerLanguage: proposal.offerLanguage,
+          receiveLanguage: proposal.receiveLanguage,
+          status: proposal.status.name,
+          isProcessing: _processingTradeIds.contains(msg.id),
+          createdAt: msg.createdAt,
+          onAccept: () => _respondToTrade(msg, TradeOutcome.accepted),
+          onDeny: () => _respondToTrade(msg, TradeOutcome.denied),
+        );
 
-      return ChatTradeBubble(
-        isMine: isMine,
-        myPlayerName: _myPlayerName,
-        displayName: _otherPlayerName,
-        offerCard: _cardMap[offerCardId],
-        receiveCard: _cardMap[receiveCardId],
-        offerLanguage: offerLang,
-        receiveLanguage: receiveLang,
-        status: status,
-        isProcessing: _processingTradeIds.contains(msg.id),
-        createdAt: msg.createdAt,
-        onAccept: () => _respondToTrade(msg, 'accepted'),
-        onDeny: () => _respondToTrade(msg, 'denied'),
-      );
-    }
-
-    if (msg.content.startsWith('TRADERESULT:')) {
-      final parts = msg.content.split(':');
-      final status = parts.length > 1 ? parts[1] : 'accepted';
-      final actorName = parts.length > 2 ? parts[2] : '';
-      final offerCardId = parts.length > 3 ? parts[3] : '';
-      final receiveCardId = parts.length > 4 ? parts[4] : '';
-
-      final resultBubble = ChatTradeResultBubble(
-        status: status,
-        actorPlayerName: actorName,
-        isMine: isMine,
-        offerCard: _cardMap[offerCardId],
-        receiveCard: _cardMap[receiveCardId],
-        createdAt: msg.createdAt,
-      );
-
-      if (status == 'accepted') {
+      case TradeResult result:
+        final resultBubble = ChatTradeResultBubble(
+          status: result.outcome.name,
+          actorPlayerName: senderName,
+          isMine: isMine,
+          offerCard: _cardMap[result.offerCardId],
+          receiveCard: _cardMap[result.receiveCardId],
+          createdAt: msg.createdAt,
+        );
+        if (result.outcome != TradeOutcome.accepted) return resultBubble;
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -605,25 +571,28 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         );
-      }
 
-      return resultBubble;
+      case FriendIdShare share:
+        return ChatFriendIdBubble(
+          playerName: senderName,
+          friendId: share.friendId,
+          createdAt: msg.createdAt,
+          isMine: isMine,
+        );
+
+      case TextMessage text:
+        return ChatTextBubble(
+          content: text.text,
+          createdAt: msg.createdAt,
+          isMine: isMine,
+        );
+
+      case UnsupportedMessage():
+        return ChatTextBubble(
+          content: 'Unsupported message. Update the app to see it.',
+          createdAt: msg.createdAt,
+          isMine: isMine,
+        );
     }
-
-    if (msg.content.startsWith('FRIENDID:')) {
-      final parts = msg.content.split(':');
-      return ChatFriendIdBubble(
-        playerName: parts.length > 1 ? parts[1] : '',
-        friendId: parts.length > 2 ? parts[2] : '',
-        createdAt: msg.createdAt,
-        isMine: isMine,
-      );
-    }
-
-    return ChatTextBubble(
-      content: msg.content,
-      createdAt: msg.createdAt,
-      isMine: isMine,
-    );
   }
 }

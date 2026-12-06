@@ -274,8 +274,9 @@ GRANT EXECUTE ON FUNCTION public.get_trade_matches(TEXT, TEXT, TEXT[], BOOLEAN, 
 -- ---------------------------------------------------------------------------
 -- get_my_pending_proposals
 -- ---------------------------------------------------------------------------
--- All pending trade proposals the current user sent, parsed from the
--- TRADE:offerCard:offerLang:receiveCard:receiveLang:status message format.
+-- All pending trade proposals the current user sent. Read from the
+-- trade_proposal message payload (chat_message_kinds.sql, which defines this
+-- function too; keep the two in step).
 
 CREATE OR REPLACE FUNCTION public.get_my_pending_proposals()
 RETURNS TABLE(other_user_id UUID, offer_card_id TEXT, receive_card_id TEXT)
@@ -286,13 +287,13 @@ SET search_path = public, pg_temp
 AS $$
   SELECT
     CASE WHEN c.user_a = auth.uid() THEN c.user_b ELSE c.user_a END AS other_user_id,
-    split_part(m.content, ':', 2) AS offer_card_id,
-    split_part(m.content, ':', 4) AS receive_card_id
+    m.payload ->> 'offer_card_id' AS offer_card_id,
+    m.payload ->> 'receive_card_id' AS receive_card_id
   FROM messages m
   JOIN conversations c ON c.id = m.conversation_id
   WHERE m.sender_id = auth.uid()
-    AND m.content LIKE 'TRADE:%'
-    AND split_part(m.content, ':', 6) = 'pending';
+    AND m.kind = 'trade_proposal'
+    AND m.payload ->> 'status' = 'pending';
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.get_my_pending_proposals() FROM PUBLIC, anon;

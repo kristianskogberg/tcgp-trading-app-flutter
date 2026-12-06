@@ -51,3 +51,17 @@ _Avoid_: imperfect match, weak match
 **Direction**:
 Which side of a trade match the viewed card is on: **receiving** (the user would receive it) or **sending** (the user would send it).
 _Avoid_: want tab, have tab, listing tab
+
+### Chat
+
+**Trade proposal**:
+A chat message offering one card for another, each in a card language, usually sent from a trade match. The other player accepts or denies it while it is pending; it can be answered only once.
+_Avoid_: trade message, TRADE message, trade request
+
+**Trade result**:
+The chat message that records how the other player answered a trade proposal: accepted or denied. Only the server posts it, as sent by the player who answered.
+_Avoid_: trade confirmation, TRADERESULT
+
+**Friend ID share**:
+A chat message carrying the sender's in-game Friend ID, so the other player can add them as a friend before trading.
+_Avoid_: friend ID message, FRIENDID
