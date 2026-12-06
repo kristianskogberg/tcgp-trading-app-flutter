@@ -101,6 +101,11 @@ The integration tests run on your machine, not on a device, and call the
 stack at `http://127.0.0.1:54321`. Run `supabase start` first, and run
 `supabase db reset` if earlier runs changed the data.
 
+GitHub Actions runs all three on every pull request and push to `main`
+(`.github/workflows/tests.yml`), against a fresh stack. It pins Supabase CLI
+3.5.0 and Flutter 3.24.3: bump the workflow when you upgrade either locally.
+CI turns Google sign-in off, since it has no OAuth credentials.
+
 ## Firebase
 
 Firebase files are local-only because they identify your Firebase project.
