@@ -1,0 +1,65 @@
+# Runs the pgTAP, unit and integration tests against a fresh local Supabase
+# stack, the same way a developer machine does (see the README).
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # supabase/config.toml enables Google sign-in, but its credentials come
+      # from supabase/.env and are empty here. Turn the provider off for CI
+      # only; the CLI reads SUPABASE_<SECTION>_<KEY> as config overrides.
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create env files
+        run: |
+          cp .env.example .env.dev
+          cp .env.example .env.prod
+          cp supabase/.env.example supabase/.env
+
+      - uses: supabase/setup-cli@v1
+        with:
+          # Match the CLI used locally: config.toml uses 3.x keys.
+          version: 3.5.0
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.3
+          channel: stable
+          cache: true
+
+      - name: Install Dart packages
+        run: flutter pub get
+
+      # Applies the migrations and supabase/seed.sql. Skips services the
+      # tests do not use.
+      - name: Start Supabase
+        run: >
+          supabase start
+          -x studio,imgproxy,mailpit,postgres-meta,edge-runtime,logflare,vector,supavisor
+
+      - name: Run pgTAP tests
+        run: supabase test db
+
+      - name: Run unit tests
+        run: flutter test
+
+      - name: Run integration tests
+        run: |
+          eval "$(supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY)=')"
+          : "${API_URL:?missing from supabase status}" "${PUBLISHABLE_KEY:?missing from supabase status}"
+          flutter test test/integration --tags integration --run-skipped \
+            --dart-define=SUPABASE_URL="$API_URL" \
+            --dart-define=SUPABASE_API_KEY="$PUBLISHABLE_KEY"
