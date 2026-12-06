@@ -70,6 +70,10 @@ class _ChatScreenState extends State<ChatScreen> {
   final Set<String> _processingTradeIds = {};
   bool _sendingProposal = false;
 
+  /// True from tapping Complete trade until its dialog closes, so a second
+  /// tap doesn't open another dialog. Not shown: the button stays as it is.
+  bool _completeTradeDialogOpen = false;
+
   /// The trade proposals the user has marked as completed, from [_messages].
   /// Recomputed on every build.
   Set<String> _proposalsICompleted = const {};
@@ -437,8 +441,8 @@ class _ChatScreenState extends State<ChatScreen> {
   /// collection the server tidied.
   Future<void> _showCompleteTradeDialog(Message proposal) async {
     final userId = _currentUserId;
-    if (userId == null || _processingTradeIds.contains(proposal.id)) return;
-    setState(() => _processingTradeIds.add(proposal.id));
+    if (userId == null || _completeTradeDialogOpen) return;
+    _completeTradeDialogOpen = true;
     try {
       // Re-read the collection so the dialog offers only removals that are
       // still possible. If the read fails, the last known collection is used;
@@ -472,7 +476,7 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _processingTradeIds.remove(proposal.id));
+      _completeTradeDialogOpen = false;
     }
   }
 
