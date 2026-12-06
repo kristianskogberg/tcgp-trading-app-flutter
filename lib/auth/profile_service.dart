@@ -150,23 +150,6 @@ class ProfileService {
     return data;
   }
 
-  /// Whether the player with [userId] is a Supporter. Supporter perks and the
-  /// supporter mark check this only. False when it can't be fetched: the
-  /// mark is quiet, so leaving it out is better than failing the screen.
-  Future<bool> isSupporter(String userId) async {
-    try {
-      final row = await withTimeout(_client
-          .from('supporters')
-          .select('user_id')
-          .eq('user_id', userId)
-          .maybeSingle());
-      return row != null;
-    } catch (e) {
-      debugPrint('Failed to load supporter status: $e');
-      return false;
-    }
-  }
-
   Future<void> clearProfileCache() async {
     _cachedProfile = null;
     _lastActiveUpdate = null;

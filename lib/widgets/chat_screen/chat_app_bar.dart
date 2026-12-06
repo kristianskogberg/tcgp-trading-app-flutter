@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:tcgp_trading_app/utils/activity_utils.dart';
-import 'package:tcgp_trading_app/widgets/shared/supporter_mark.dart';
 
 class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String displayName;
@@ -9,16 +8,12 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final DateTime? lastActiveAt;
   final VoidCallback? onViewProfile;
 
-  /// Whether the other player is a Supporter, which shows the supporter mark.
-  final bool isSupporter;
-
   const ChatAppBar({
     super.key,
     required this.displayName,
     this.displayIcon,
     this.lastActiveAt,
     this.onViewProfile,
-    this.isSupporter = false,
   });
 
   @override
@@ -91,23 +86,13 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        displayName,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isSupporter) ...[
-                      const SizedBox(width: 6),
-                      const SupporterMark(size: 14),
-                    ],
-                  ],
+                Text(
+                  displayName,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
                 if (lastActiveAt != null) ...[
                   const SizedBox(height: 2),

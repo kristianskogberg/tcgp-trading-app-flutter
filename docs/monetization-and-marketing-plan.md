@@ -18,7 +18,7 @@ These are fixed. Don't reopen them without the owner.
 - **Supporter perks**:
   - **Wishlist alerts**: a push notification when a new trade match appears for a wishlisted card. Not sent for every new listing, only when the trade is actually possible. Alerts close together are combined. Supporters can turn them off.
   - Themes, alternative app icons, extra match filters and sorting.
-- **Supporter mark**: small, shown only on the player's profile and in the chat header. Never in match lists or search results.
+- **No public supporter mark**: other players can't see who is a supporter. Paying is private.
 - **Where supporter status comes from**: a purchase, the beta reward, or the launch offer, all stored in one Supabase flag that records the source.
 - **Purchases go through RevenueCat**, free below $2.5k monthly revenue.
 
@@ -73,7 +73,7 @@ Tentative target: a Pocket set release 8–10 weeks after 2026-12-06. The beta s
 
 | Issue | What | Blocked by |
 | --- | --- | --- |
-| #14 | Supporter status in Supabase and the supporter mark | none |
+| #14 | Supporter status in Supabase (private, no supporter mark) | none |
 | #15 | Complete trade button and `trade_completions` | none |
 | #16 | Supporter unlock and tips through RevenueCat | #14 |
 | #17 | Wishlist alerts for supporters | #14 |

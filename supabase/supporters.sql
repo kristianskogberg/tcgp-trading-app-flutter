@@ -3,9 +3,9 @@
 --
 -- Adds:
 --   supporters                  one row per Supporter: the source and when it
---                               was granted. Every signed-in player can read
---                               it, because others see the supporter mark.
---                               Clients can never write it.
+--                               was granted. Private: a player reads only
+--                               their own row, so other players can't tell
+--                               who paid. Clients can never write it.
 --   grant_supporter()           makes a player a Supporter. Keeps the first
 --                               source: a player who already is one keeps
 --                               theirs.
@@ -13,8 +13,7 @@
 --                               when it came from a purchase.
 -- The two functions run only server-side: the RevenueCat webhook (#16), the
 -- beta reward and the launch offer grants (#20), or admin SQL. Supporter
--- perks and the supporter mark check this table only. lib/auth/
--- profile_service.dart reads it.
+-- perks check this table only.
 --
 -- Hand-run in the Supabase SQL editor.
 --
@@ -26,7 +25,6 @@
 --    says, and run it. It checks every rule as both users and rolls
 --    everything back. Expect one result row reading
 --    "supporters: all checks passed".
--- 3. Ship the app build with the supporter mark. Older builds don't show it.
 
 BEGIN;
 
@@ -39,14 +37,16 @@ CREATE TABLE IF NOT EXISTS public.supporters (
   granted_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Every signed-in player reads every row. No client insert, update or
--- delete: only the SECURITY DEFINER functions below, edge functions using the
+-- A player reads only their own row. No client insert, update or delete:
+-- only the SECURITY DEFINER functions below, edge functions using the
 -- service role, and admin SQL write it.
 ALTER TABLE public.supporters ENABLE ROW LEVEL SECURITY;
+-- An earlier draft let every signed-in player read every row.
 DROP POLICY IF EXISTS "Signed-in players see supporters" ON public.supporters;
-CREATE POLICY "Signed-in players see supporters" ON public.supporters
+DROP POLICY IF EXISTS "Users see own supporter status" ON public.supporters;
+CREATE POLICY "Users see own supporter status" ON public.supporters
   FOR SELECT TO authenticated
-  USING (true);
+  USING (user_id = auth.uid());
 REVOKE ALL ON public.supporters FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.supporters TO authenticated;
 

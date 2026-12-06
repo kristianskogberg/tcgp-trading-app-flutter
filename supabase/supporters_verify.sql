@@ -113,22 +113,31 @@ BEGIN
     RAISE EXCEPTION 'Check failed: a refund kept A''s purchase Supporter';
   END IF;
 
+  -- A is a Supporter again for the read checks below.
+  PERFORM grant_supporter(v_a, 'launch_offer');
+
   -- Back as user A ==========================================================
   SET LOCAL ROLE authenticated;
   IF auth.uid() IS DISTINCT FROM v_a THEN
     RAISE EXCEPTION 'Check failed: could not switch back to user A';
   END IF;
 
-  -- Every signed-in player sees other players' Supporter rows -------------
-  SELECT source INTO v_source FROM supporters WHERE user_id = v_b;
-  IF v_source IS DISTINCT FROM 'beta' THEN
-    RAISE EXCEPTION 'Check failed: A sees B''s source as %', v_source;
+  -- A player sees their own Supporter row --------------------------------
+  SELECT source INTO v_source FROM supporters WHERE user_id = v_a;
+  IF v_source IS DISTINCT FROM 'launch_offer' THEN
+    RAISE EXCEPTION 'Check failed: A sees their own source as %', v_source;
   END IF;
 
-  -- A client can't change or remove a row ---------------------------------
+  -- ...and no one else's: paying is private --------------------------------
+  SELECT count(*) INTO v_count FROM supporters WHERE user_id <> v_a;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Check failed: A can see % other Supporters', v_count;
+  END IF;
+
+  -- A client can't change or remove even their own row --------------------
   v_rejected := false;
   BEGIN
-    UPDATE supporters SET source = 'purchase' WHERE user_id = v_b;
+    UPDATE supporters SET source = 'purchase' WHERE user_id = v_a;
   EXCEPTION WHEN insufficient_privilege THEN
     v_rejected := true;
   END;
@@ -138,7 +147,7 @@ BEGIN
 
   v_rejected := false;
   BEGIN
-    DELETE FROM supporters WHERE user_id = v_b;
+    DELETE FROM supporters WHERE user_id = v_a;
   EXCEPTION WHEN insufficient_privilege THEN
     v_rejected := true;
   END;

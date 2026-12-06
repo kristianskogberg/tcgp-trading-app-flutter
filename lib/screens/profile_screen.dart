@@ -12,7 +12,6 @@ import 'package:tcgp_trading_app/services/card_service.dart';
 import 'package:tcgp_trading_app/collection/collection.dart';
 import 'package:tcgp_trading_app/collection/collection_store.dart';
 import 'package:tcgp_trading_app/widgets/shared/card_tile.dart';
-import 'package:tcgp_trading_app/widgets/shared/supporter_mark.dart';
 
 class ProfileScreen extends StatefulWidget {
   final VoidCallback? onProfileSaved;
@@ -53,7 +52,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   bool _editing = false;
   bool _loading = true;
   bool _saving = false;
-  bool _isSupporter = false;
 
   // Snapshot values to restore on cancel
   String _savedUsername = '';
@@ -121,9 +119,6 @@ class _ProfileScreenState extends State<ProfileScreen>
   Future<void> _loadProfile() async {
     try {
       final profile = await _profileService.getProfile();
-      if (profile?['user_id'] case final String userId) {
-        _loadSupporterStatus(userId);
-      }
       if (profile != null && mounted) {
         if (_usernameController.text.isEmpty) {
           _usernameController.text = profile['player_name'] ?? '';
@@ -172,15 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     setState(() => _setCollectionCards(_collectionStore.collection, allCards));
   }
 
-  /// Shows the supporter mark when the player with [userId] is a Supporter.
-  Future<void> _loadSupporterStatus(String userId) async {
-    final isSupporter = await _profileService.isSupporter(userId);
-    if (!mounted || !isSupporter) return;
-    setState(() => _isSupporter = true);
-  }
-
   Future<void> _loadOtherProfile() async {
-    _loadSupporterStatus(widget.userId!);
     try {
       final profile = await _profileService.getOtherUserProfile(widget.userId!);
       if (profile != null && mounted) {
@@ -453,22 +440,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               : null,
         ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Text(
-                _usernameController.text,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (_isSupporter) ...[
-              const SizedBox(width: 8),
-              const SupporterMark(size: 18),
-            ],
-          ],
+        Text(
+          _usernameController.text,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
         ),
         if (!widget.isOtherUser && _friendIdController.text.length == 12) ...[
           const SizedBox(height: 8),
