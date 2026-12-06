@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:tcgp_trading_app/chat/chat_message_content.dart';
 import 'package:tcgp_trading_app/models/message.dart';
 import 'package:tcgp_trading_app/utils/async_utils.dart';
 import 'package:safe_text/safe_text.dart';
@@ -22,19 +22,6 @@ class ChatService {
     return result;
   }
 
-  Future<Message> sendTradeMessage(
-    String conversationId,
-    String offerCardId,
-    String offerLanguage,
-    String receiveCardId,
-    String receiveLanguage,
-  ) async {
-    return sendMessage(
-      conversationId,
-      'TRADE:$offerCardId:$offerLanguage:$receiveCardId:$receiveLanguage:pending',
-    );
-  }
-
   Future<List<Message>> getMessages(
     String conversationId, {
     int limit = 30,
@@ -54,20 +41,21 @@ class ChatService {
         .toList();
   }
 
-  Future<Message> sendMessage(String conversationId, String content) async {
+  /// Sends [content] as the current user. Text is trimmed and must be 1-100
+  /// characters with no inappropriate language. The database updates the
+  /// conversation's last message and unread count.
+  Future<Message> send(String conversationId, ChatMessageContent content) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw const AuthException('Not authenticated');
-    final trimmed = content.trim();
-    if (trimmed.isEmpty) throw Exception('Message cannot be empty');
-    final isSpecial = trimmed.startsWith('TRADE:') ||
-        trimmed.startsWith('FRIENDID:') ||
-        trimmed.startsWith('TRADERESULT:');
-    if (!isSpecial && trimmed.length > 100) {
-      throw Exception('Message too long');
-    }
-    if (!isSpecial && await SafeTextFilter.containsBadWord(text: trimmed)) {
-      throw Exception(
-          'Message contains inappropriate language. Please rephrase.');
+    if (content is TextMessage) {
+      final trimmed = content.text.trim();
+      if (trimmed.isEmpty) throw Exception('Message cannot be empty');
+      if (trimmed.length > 100) throw Exception('Message too long');
+      if (await SafeTextFilter.containsBadWord(text: trimmed)) {
+        throw Exception(
+            'Message contains inappropriate language. Please rephrase.');
+      }
+      content = TextMessage(trimmed);
     }
 
     final row = await withTimeout(_client
@@ -75,49 +63,32 @@ class ChatService {
         .insert({
           'conversation_id': conversationId,
           'sender_id': userId,
-          'content': trimmed,
+          ...content.toRow(),
         })
         .select()
         .single());
-
-    // Update conversation metadata. The message has already been inserted, so
-    // failures here shouldn't throw to the caller — the UI still shows the
-    // message. Await so errors can be logged and a stale last_message_text
-    // doesn't get masked by a hot-path exception being swallowed.
-    final displayText = trimmed.startsWith('TRADE:')
-        ? 'Trade proposal'
-        : trimmed.startsWith('FRIENDID:')
-            ? 'Shared Friend ID'
-            : trimmed.startsWith('TRADERESULT:')
-                ? (trimmed.contains(':accepted:')
-                    ? 'Trade accepted'
-                    : 'Trade denied')
-                : (trimmed.length > 100
-                    ? '${trimmed.substring(0, 100)}...'
-                    : trimmed);
-    try {
-      await withTimeout(_client
-          .from('conversations')
-          .update({
-            'last_message_at': DateTime.now().toUtc().toIso8601String(),
-            'last_message_text': displayText,
-          })
-          .eq('id', conversationId));
-    } catch (e) {
-      debugPrint('Failed to update conversation metadata: $e');
-    }
-
     return Message.fromJson(row);
   }
 
-  Future<void> updateTradeStatus(String messageId, String newStatus) async {
-    await withTimeout(_client.rpc(
+  /// Answers the trade proposal in [proposalMessageId]. The server marks it
+  /// accepted or denied and posts the trade result in one transaction;
+  /// returns both messages.
+  Future<({Message proposal, Message result})> respondToTradeProposal(
+    String proposalMessageId,
+    TradeOutcome outcome,
+  ) async {
+    final response = await withTimeout(_client.rpc(
       'respond_to_trade_message',
       params: {
-        'p_message_id': messageId,
-        'p_status': newStatus,
+        'p_message_id': proposalMessageId,
+        'p_outcome': outcome.name,
       },
     ));
+    final rows = response as Map<String, dynamic>;
+    return (
+      proposal: Message.fromJson(rows['proposal'] as Map<String, dynamic>),
+      result: Message.fromJson(rows['result'] as Map<String, dynamic>),
+    );
   }
 
   RealtimeChannel subscribeToMessages(

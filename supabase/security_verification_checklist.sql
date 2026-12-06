@@ -7,13 +7,8 @@
 -- 1. Conversations and messages
 -- - User C cannot select a conversation between users A and B.
 -- - User C cannot insert a message into a conversation between users A and B.
--- - User A can insert a TRADE:...:pending message into an A/B conversation.
--- - User A cannot call respond_to_trade_message() on their own proposal.
--- - User B can call respond_to_trade_message(message_id, 'accepted') once.
--- - User B cannot call respond_to_trade_message() again on the same message.
--- - User B cannot call respond_to_trade_message() for normal text, FRIENDID,
---   or TRADERESULT messages.
--- - Direct client UPDATEs against public.messages are rejected.
+-- - The message kinds, the insert policy and respond_to_trade_message() are
+--   checked by chat_message_kinds_verify.sql (users A and B).
 
 -- 2. Trade-match RPC identity
 -- - get_trade_matches_for_wanted() and get_trade_matches_for_owned() only use
