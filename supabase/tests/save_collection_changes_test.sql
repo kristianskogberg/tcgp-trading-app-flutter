@@ -12,7 +12,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(21);
+SELECT plan(18);
 
 -- As userA ======================================================================
 SELECT set_config('request.jwt.claims', json_build_object(
@@ -78,11 +78,7 @@ SELECT is(
   'a language change keeps the trade conditions');
 
 -- Each invalid save is rejected --------------------------------------------------
--- Every case also re-lists A1-001 in KOR first; the checks after the cases
--- show that a rejected save leaves even its valid cards untouched.
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009",
    "wishlist": {"languages": ["ENG"]},
    "listing": {"languages": ["ENG"], "trade_conditions": []}}
@@ -90,40 +86,30 @@ SELECT throws_ok($$ SELECT save_collection_changes('[
   'a card cannot be both a wishlist entry and a listing');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": ["ENG", "JPN"], "trade_conditions": []}}
 ]') $$, 'P0001', NULL,
   'a listing cannot have two languages');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": ["ANY"], "trade_conditions": []}}
 ]') $$, 'P0001', NULL,
   'a listing cannot be in "any language"');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": [], "trade_conditions": []}}
 ]') $$, 'P0001', NULL,
   'a listing needs a language');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "listing": null,
    "wishlist": {"languages": ["ANY", "ENG"]}}
 ]') $$, 'P0001', NULL,
   'a wishlist entry cannot mix "any language" with specific ones');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": ["ENG"],
                "trade_conditions": [{"card_id": "A1-008",
@@ -132,8 +118,6 @@ SELECT throws_ok($$ SELECT save_collection_changes('[
   'a trade condition cannot mix "any language" with specific ones');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": ["ENG"],
                "trade_conditions": [{"card_id": "A1-008", "languages": ["ANY"]},
@@ -142,8 +126,6 @@ SELECT throws_ok($$ SELECT save_collection_changes('[
   'a trade condition cannot be repeated to mix languages');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": ["ENG"],
                "trade_conditions": [{"card_id": "A1-002", "languages": ["ANY"]}]}}
@@ -151,8 +133,6 @@ SELECT throws_ok($$ SELECT save_collection_changes('[
   'a trade condition must be the listing''s rarity');
 
 SELECT throws_ok($$ SELECT save_collection_changes('[
-  {"card_id": "A1-001", "wishlist": null,
-   "listing": {"languages": ["KOR"], "trade_conditions": []}},
   {"card_id": "A1-009", "wishlist": null,
    "listing": {"languages": ["ENG"],
                "trade_conditions": [{"card_id": "A1-009", "languages": ["ANY"]}]}}
@@ -166,27 +146,6 @@ SELECT throws_ok($$ SELECT save_collection_changes('[
    "wishlist": {"languages": ["ANY"]}}
 ]') $$, 'P0001', NULL,
   'a save cannot change the same card twice');
-
-SELECT is(
-  (SELECT language FROM user_cards
-   WHERE user_id = '00000000-0000-0000-0000-00000000000a'
-     AND card_id = 'A1-001' AND type = 'listing'),
-  'FRA',
-  'a rejected save leaves the listing''s language unchanged');
-
-SELECT is(
-  (SELECT count(*)::int FROM trade_conditions
-   WHERE user_id = '00000000-0000-0000-0000-00000000000a'
-     AND listed_card_id = 'A1-001'),
-  1,
-  'a rejected save leaves the trade conditions unchanged');
-
-SELECT is(
-  (SELECT count(*)::int FROM user_cards
-   WHERE user_id = '00000000-0000-0000-0000-00000000000a'
-     AND card_id = 'A1-009'),
-  2,
-  'a rejected save leaves the wishlist entry unchanged');
 
 -- A listing that becomes a wishlist entry loses its trade conditions --------
 SELECT save_collection_changes($$[

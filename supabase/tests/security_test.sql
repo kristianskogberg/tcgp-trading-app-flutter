@@ -21,7 +21,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(17);
+SELECT plan(15);
 
 -- As the database owner: the users ============================================
 INSERT INTO auth.users (id, aud, role, is_anonymous)
@@ -79,23 +79,17 @@ SELECT ok(
                 AND 'uuid'::regtype = ANY (proargtypes)),
   'get_trade_matches() takes no user id: it only uses auth.uid()');
 
-SELECT set_config('request.jwt.claims', json_build_object(
-  'sub', 'a0000000-0000-0000-0000-000000000001',
-  'role', 'authenticated', 'is_anonymous', true)::text, true);
-
-SELECT lives_ok(
-  $$ SELECT * FROM get_trade_matches('A1-122', 'receiving', '{}', false, false, 10, 0) $$,
-  'an anonymous player can get trade matches for a card they receive');
-
-SELECT lives_ok(
-  $$ SELECT * FROM get_trade_matches('A1-122', 'sending', '{}', false, false, 10, 0) $$,
-  'an anonymous player can get trade matches for a card they send');
+-- Anonymous players have the authenticated role and nothing reads
+-- is_anonymous, so trade_matches_test.sql covers them calling it.
 
 -- 3. Anonymous account migration ==============================================
 -- Each anonymous player talks with userB and starts a migration; the token
 -- is kept in a setting for the new login to use.
 
 -- Old player 1: userB sorts first, so the conversation is (userB, old 1).
+SELECT set_config('request.jwt.claims', json_build_object(
+  'sub', 'a0000000-0000-0000-0000-000000000001',
+  'role', 'authenticated', 'is_anonymous', true)::text, true);
 SELECT get_or_create_conversation('00000000-0000-0000-0000-00000000000b');
 INSERT INTO messages (conversation_id, sender_id, kind, content)
 SELECT id, 'a0000000-0000-0000-0000-000000000001', 'text', 'Hi from 1'

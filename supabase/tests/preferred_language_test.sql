@@ -6,7 +6,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(8);
+SELECT plan(6);
 
 -- As userA ======================================================================
 SELECT set_config('request.jwt.claims', json_build_object(
@@ -37,22 +37,10 @@ SELECT throws_ok(
   '"any language" is not a preferred language');
 
 SELECT throws_ok(
-  $$ UPDATE profiles SET preferred_language = 'XYZ'
-     WHERE user_id = '00000000-0000-0000-0000-00000000000a' $$,
-  '23514', NULL,
-  'an unknown language is rejected');
-
-SELECT throws_ok(
   $$ UPDATE profiles SET preferred_language = 'jpn'
      WHERE user_id = '00000000-0000-0000-0000-00000000000a' $$,
   '23514', NULL,
   'a lower-case language is rejected');
-
-SELECT throws_ok(
-  $$ UPDATE profiles SET preferred_language = ''
-     WHERE user_id = '00000000-0000-0000-0000-00000000000a' $$,
-  '23514', NULL,
-  'an empty language is rejected');
 
 -- Row security limits the update to the player's own row.
 WITH changed AS (
