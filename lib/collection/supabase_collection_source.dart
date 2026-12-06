@@ -32,7 +32,7 @@ class SupabaseCollectionSource implements CollectionSource {
 
   @override
   Future<void> save(Map<String, CardState> changes) async {
-    // See supabase/save_collection_changes.sql.
+    // See supabase/archive/save_collection_changes.sql.
     await withTimeout(_client.rpc('save_collection_changes', params: {
       'p_changes': changesToSavePayload(changes),
     }));

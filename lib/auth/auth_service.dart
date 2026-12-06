@@ -62,7 +62,7 @@ class AuthService {
       // Swallow — the DB row will be removed by delete_account() below.
     }
     // Single transactional RPC: deletes all app data and the auth user.
-    // See supabase/delete_account.sql.
+    // See supabase/archive/delete_account.sql.
     await withTimeout(_client.rpc('delete_account'),
         timeout: const Duration(seconds: 30));
     await _clearLocalCaches();
@@ -138,7 +138,7 @@ class AuthService {
   Future<void> _migrateUserData(
       String oldId, String newId, String migrationToken) async {
     // All 4 table rewrites happen inside a single transaction in Postgres
-    // (see supabase/user_migration.sql). A throw here surfaces to
+    // (see supabase/archive/user_migration.sql). A throw here surfaces to
     // linkGoogleAccount, which rethrows so the UI can tell the user
     // the link failed — rather than leaving the account half-migrated.
     await withTimeout(

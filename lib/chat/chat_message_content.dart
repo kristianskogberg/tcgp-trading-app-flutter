@@ -4,8 +4,9 @@ import 'dart:convert';
 /// a trade completion or a Friend ID share (see "Chat" in CONTEXT.md).
 ///
 /// Stored in the `messages` table as `kind`, plus `content` for text or a
-/// `payload` object for the other kinds (supabase/chat_message_kinds.sql and
-/// supabase/trade_completions.sql).
+/// `payload` object for the other kinds
+/// (supabase/archive/chat_message_kinds.sql and
+/// supabase/archive/trade_completions.sql).
 /// [fromRow] and [toRow] are the only code that knows those columns.
 sealed class ChatMessageContent {
   const ChatMessageContent();

@@ -1,0 +1,6 @@
+# Tests tagged `integration` (test/integration/) call the local Supabase
+# stack. Plain `flutter test` skips them; run them with
+#   flutter test test/integration --tags integration --run-skipped
+tags:
+  integration:
+    skip: "Needs the local Supabase stack (see the README)."

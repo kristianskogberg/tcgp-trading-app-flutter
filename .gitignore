@@ -9,7 +9,14 @@
 .history
 .svn/
 migrate_working_dir/
+
+# Environment files: .env.dev and .env.prod for the app, supabase/.env for the
+# local Supabase stack. Only the .example files are committed.
 *.env
+.env.*
+!.env.example
+supabase/.env
+!supabase/.env.example
 
 # IntelliJ related
 *.iml
