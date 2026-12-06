@@ -8,6 +8,8 @@
 --   trade_result    payload {proposal_message_id, outcome: accepted|denied,
 --                   offer_card_id, receive_card_id}
 --   friend_id       payload {friend_id}
+-- trade_completions.sql adds trade_completed and redefines the kind check
+-- and summary below with it.
 -- Player names are never stored in a message: the app takes them from the
 -- sender. lib/chat/chat_message_content.dart reads and writes these columns;
 -- keep the two in step.

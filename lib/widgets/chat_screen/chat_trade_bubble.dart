@@ -20,6 +20,10 @@ class ChatTradeBubble extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onDeny;
 
+  /// Opens the Complete trade dialog. Null hides the button, as once the
+  /// player has marked the trade as completed.
+  final VoidCallback? onComplete;
+
   const ChatTradeBubble({
     super.key,
     required this.isMine,
@@ -34,6 +38,7 @@ class ChatTradeBubble extends StatelessWidget {
     required this.createdAt,
     required this.onAccept,
     required this.onDeny,
+    this.onComplete,
   });
 
   @override
@@ -167,6 +172,27 @@ class ChatTradeBubble extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ],
+            if (isAccepted && onComplete != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                height: 36,
+                child: ElevatedButton.icon(
+                  onPressed: onComplete,
+                  icon: PhosphorIcon(PhosphorIcons.sealCheck(), size: 16),
+                  label: const Text('Complete trade',
+                      style: TextStyle(fontSize: 12)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.black,
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
               ),
             ],
             const SizedBox(height: 4),

@@ -1,10 +1,11 @@
 import 'dart:convert';
 
-/// What a chat message says: a text message, a trade proposal, a trade result
-/// or a Friend ID share (see "Chat" in CONTEXT.md).
+/// What a chat message says: a text message, a trade proposal, a trade result,
+/// a trade completion or a Friend ID share (see "Chat" in CONTEXT.md).
 ///
 /// Stored in the `messages` table as `kind`, plus `content` for text or a
-/// `payload` object for the other kinds (supabase/chat_message_kinds.sql).
+/// `payload` object for the other kinds (supabase/chat_message_kinds.sql and
+/// supabase/trade_completions.sql).
 /// [fromRow] and [toRow] are the only code that knows those columns.
 sealed class ChatMessageContent {
   const ChatMessageContent();
@@ -28,6 +29,9 @@ sealed class ChatMessageContent {
             outcome: TradeOutcome.values.byName(payload['outcome'] as String),
             offerCardId: payload['offer_card_id'] as String,
             receiveCardId: payload['receive_card_id'] as String,
+          ),
+        'trade_completed' => TradeCompleted(
+            proposalMessageId: payload!['proposal_message_id'] as String,
           ),
         'friend_id' => FriendIdShare(payload!['friend_id'] as String),
         _ => const UnsupportedMessage(),
@@ -156,6 +160,29 @@ class TradeResult extends ChatMessageContent {
   @override
   int get hashCode =>
       Object.hash(proposalMessageId, outcome, offerCardId, receiveCardId);
+}
+
+/// The sender marked their own side of an accepted trade proposal as
+/// completed in the game (a Completed trade). Only the server writes these:
+/// complete_trade inserts one, sent by the player who marked it.
+class TradeCompleted extends ChatMessageContent {
+  final String proposalMessageId;
+
+  const TradeCompleted({required this.proposalMessageId});
+
+  @override
+  Map<String, dynamic> toRow() => {
+        'kind': 'trade_completed',
+        'content': null,
+        'payload': {'proposal_message_id': proposalMessageId},
+      };
+
+  @override
+  bool operator ==(Object other) =>
+      other is TradeCompleted && other.proposalMessageId == proposalMessageId;
+
+  @override
+  int get hashCode => proposalMessageId.hashCode;
 }
 
 /// The sender shares their in-game Friend ID. Their player name comes from

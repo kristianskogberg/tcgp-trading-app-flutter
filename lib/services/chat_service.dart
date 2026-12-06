@@ -91,6 +91,27 @@ class ChatService {
     );
   }
 
+  /// Marks the current user's side of the accepted trade proposal in
+  /// [proposalMessageId] as completed. In one transaction the server records
+  /// the Completed trade, removes the listing of the card they sent and the
+  /// wishlist entry of the card they received if asked and still there, and
+  /// posts the trade completion, which it returns.
+  Future<Message> completeTrade(
+    String proposalMessageId, {
+    required bool removeListing,
+    required bool removeWishlist,
+  }) async {
+    final row = await withTimeout(_client.rpc(
+      'complete_trade',
+      params: {
+        'p_message_id': proposalMessageId,
+        'p_remove_listing': removeListing,
+        'p_remove_wishlist': removeWishlist,
+      },
+    ));
+    return Message.fromJson(row as Map<String, dynamic>);
+  }
+
   RealtimeChannel subscribeToMessages(
     String conversationId,
     void Function(Message message) onMessage, {

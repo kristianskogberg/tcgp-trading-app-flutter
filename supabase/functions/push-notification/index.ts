@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
     const senderName = senderProfile?.player_name ?? "Someone";
 
     // Format notification body from the message kind
-    // (supabase/chat_message_kinds.sql).
+    // (supabase/chat_message_kinds.sql, supabase/trade_completions.sql).
     let body: string;
     const content: string = typeof record.content === "string" ? record.content : "";
     switch (record.kind) {
@@ -154,6 +154,9 @@ Deno.serve(async (req) => {
         body = record.payload?.outcome === "accepted"
           ? `${senderName} accepted your trade!`
           : `${senderName} denied your trade`;
+        break;
+      case "trade_completed":
+        body = `${senderName} marked the trade as completed`;
         break;
       case "friend_id":
         body = `${senderName} shared their Friend ID`;
