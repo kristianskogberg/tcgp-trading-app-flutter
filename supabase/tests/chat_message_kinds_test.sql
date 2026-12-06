@@ -4,6 +4,9 @@
 -- and userB, in a conversation the test starts.
 -- Run with `supabase test db`; everything is rolled back.
 --
+-- Cards in the trade proposal:
+--   A1-001 Bulbasaur  ◊   userA offers it
+--   A1-002 Ivysaur    ◊◊  userA asks for it
 -- Message ids:
 --   c0000000-0000-0000-0000-000000000001  userA's text message
 --   c0000000-0000-0000-0000-000000000002  userA's trade proposal

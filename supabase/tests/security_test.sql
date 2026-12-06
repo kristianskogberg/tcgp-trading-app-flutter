@@ -17,6 +17,12 @@
 --     3  old a0000000-0000-0000-0000-000000000003 (anonymous)
 --        new e0000000-0000-0000-0000-000000000003
 --        Both already have a conversation with userB.
+-- Cards in the trade condition checks:
+--   A1-122 Gengar     ◊◊◊  userA lists it in the seed
+--   A1-132 Gardevoir  ◊◊◊  userA wishlists it in the seed
+--   A1-003 Venusaur   ◊◊◊  the card userA wants for Gengar
+--   A1-001 Bulbasaur  ◊    a stale condition: userA doesn't list it
+--   A1-008 Weedle     ◊    wanted by that stale condition
 
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
