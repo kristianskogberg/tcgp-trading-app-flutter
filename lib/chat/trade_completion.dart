@@ -38,9 +38,7 @@ class TradeCompletion {
     required Collection collection,
   }) {
     final body = proposal.body;
-    if (body is! TradeProposal || body.status != TradeProposalStatus.accepted) {
-      return null;
-    }
+    if (body is! TradeProposal || !body.isAccepted) return null;
     // The proposer sends the offered card; the responder sends the other.
     final isProposer = proposal.senderId == myUserId;
     final sentCardId = isProposer ? body.offerCardId : body.receiveCardId;

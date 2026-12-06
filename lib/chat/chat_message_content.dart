@@ -92,6 +92,9 @@ class TradeProposal extends ChatMessageContent {
 
   bool get isPending => status == TradeProposalStatus.pending;
 
+  /// Only an accepted proposal can be marked as a Completed trade.
+  bool get isAccepted => status == TradeProposalStatus.accepted;
+
   @override
   Map<String, dynamic> toRow() => {
         'kind': 'trade_proposal',

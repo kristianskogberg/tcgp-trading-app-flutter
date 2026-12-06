@@ -188,4 +188,17 @@ void main() {
       isFalse,
     );
   });
+
+  test('only an accepted trade proposal can be completed', () {
+    TradeProposal withStatus(TradeProposalStatus status) => TradeProposal(
+          offerCardId: 'A1-001',
+          offerLanguage: 'JPN',
+          receiveCardId: 'A1-002',
+          receiveLanguage: 'FRA',
+          status: status,
+        );
+    expect(withStatus(TradeProposalStatus.accepted).isAccepted, isTrue);
+    expect(withStatus(TradeProposalStatus.pending).isAccepted, isFalse);
+    expect(withStatus(TradeProposalStatus.denied).isAccepted, isFalse);
+  });
 }

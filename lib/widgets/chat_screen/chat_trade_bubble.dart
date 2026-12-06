@@ -180,7 +180,7 @@ class ChatTradeBubble extends StatelessWidget {
                 width: double.infinity,
                 height: 36,
                 child: ElevatedButton.icon(
-                  onPressed: onComplete,
+                  onPressed: isProcessing ? null : onComplete,
                   icon: PhosphorIcon(PhosphorIcons.sealCheck(), size: 16),
                   label: const Text('Complete trade',
                       style: TextStyle(fontSize: 12)),

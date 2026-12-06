@@ -72,7 +72,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// The trade proposals the user has marked as completed, from [_messages].
   /// Recomputed on every build.
-  Set<String> _myCompletions = const {};
+  Set<String> _proposalsICompleted = const {};
 
   Map<String, PocketCard> _cardMap = {};
   String _myPlayerName = '';
@@ -429,9 +429,8 @@ class _ChatScreenState extends State<ChatScreen> {
   /// accepted trade proposal they haven't marked yet.
   bool _canComplete(Message proposal) =>
       proposal.body is TradeProposal &&
-      (proposal.body as TradeProposal).status ==
-          TradeProposalStatus.accepted &&
-      !_myCompletions.contains(proposal.id);
+      (proposal.body as TradeProposal).isAccepted &&
+      !_proposalsICompleted.contains(proposal.id);
 
   /// Opens the Complete trade dialog for the accepted trade proposal in
   /// [proposal]. Completing posts the trade completion and re-reads the
@@ -441,14 +440,11 @@ class _ChatScreenState extends State<ChatScreen> {
     if (userId == null || _processingTradeIds.contains(proposal.id)) return;
     setState(() => _processingTradeIds.add(proposal.id));
     try {
+      // Re-read the collection so the dialog offers only removals that are
+      // still possible. If the read fails, the last known collection is used;
+      // the server checks again either way.
       final store = CollectionStore();
-      try {
-        await store.ensureLoaded();
-      } catch (e) {
-        // Without a collection both removals show as unavailable; the server
-        // still checks what is there.
-        debugPrint('Failed to load the collection: $e');
-      }
+      await store.refresh();
       if (!mounted) return;
       final completion = TradeCompletion.of(proposal,
           myUserId: userId, collection: store.collection);
@@ -544,7 +540,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildScaffold(BuildContext context) {
     final userId = _currentUserId;
-    _myCompletions =
+    _proposalsICompleted =
         userId == null ? const {} : proposalsCompletedBy(userId, _messages);
     return Scaffold(
       appBar: ChatAppBar(
@@ -639,16 +635,15 @@ class _ChatScreenState extends State<ChatScreen> {
         );
 
       case TradeCompleted completed:
-        final proposal = _messageWithId(completed.proposalMessageId)?.body;
+        final proposal = switch (_messageWithId(completed.proposalMessageId)) {
+          Message(body: final TradeProposal body) => body,
+          _ => null,
+        };
         return ChatTradeCompletedBubble(
           actorPlayerName: senderName,
           isMine: isMine,
-          offerCard: proposal is TradeProposal
-              ? _cardMap[proposal.offerCardId]
-              : null,
-          receiveCard: proposal is TradeProposal
-              ? _cardMap[proposal.receiveCardId]
-              : null,
+          offerCard: _cardMap[proposal?.offerCardId],
+          receiveCard: _cardMap[proposal?.receiveCardId],
         );
 
       case FriendIdShare share:

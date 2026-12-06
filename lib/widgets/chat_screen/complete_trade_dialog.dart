@@ -81,7 +81,6 @@ class _CompleteTradeDialogState extends State<CompleteTradeDialog> {
             onChanged: completion.canRemoveListing && !_completing
                 ? (v) => setState(() => _removeListing = v)
                 : null,
-            before: 'Remove ',
             cardName: widget.sentCardName,
             language: sentLanguage,
             after: ' from my listings',
@@ -93,7 +92,6 @@ class _CompleteTradeDialogState extends State<CompleteTradeDialog> {
             onChanged: completion.canRemoveWishlist && !_completing
                 ? (v) => setState(() => _removeWishlist = v)
                 : null,
-            before: 'Remove ',
             cardName: widget.receivedCardName,
             after: ' from my wishlist',
             unavailable: 'No longer on your wishlist',
@@ -116,7 +114,6 @@ class _RemovalRow extends StatelessWidget {
 
   /// Null shows the row disabled.
   final ValueChanged<bool>? onChanged;
-  final String before;
   final String cardName;
 
   /// The card language's name, or null for none or "any language".
@@ -130,7 +127,6 @@ class _RemovalRow extends StatelessWidget {
     required this.available,
     required this.value,
     required this.onChanged,
-    required this.before,
     required this.cardName,
     this.language,
     required this.after,
@@ -171,7 +167,7 @@ class _RemovalRow extends StatelessWidget {
                         TextSpan(
                           style: TextStyle(fontSize: 13, color: textColor),
                           children: [
-                            TextSpan(text: before),
+                            const TextSpan(text: 'Remove '),
                             TextSpan(
                               text: cardName,
                               style:

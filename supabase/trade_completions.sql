@@ -55,8 +55,8 @@ DROP POLICY IF EXISTS "Users see own trade completions"
 CREATE POLICY "Users see own trade completions" ON public.trade_completions
   FOR SELECT TO authenticated
   USING (user_id = auth.uid());
-REVOKE INSERT, UPDATE, DELETE ON public.trade_completions
-  FROM anon, authenticated;
+REVOKE ALL ON public.trade_completions FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.trade_completions TO authenticated;
 
 -- 2. The trade_completed message kind ----------------------------------------
 -- Same as chat_message_kinds.sql, plus trade_completed.
