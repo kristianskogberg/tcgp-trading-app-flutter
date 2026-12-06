@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:tcgp_trading_app/chat/chat_message_content.dart';
+import 'package:tcgp_trading_app/chat/trade_completion.dart';
+import 'package:tcgp_trading_app/collection/collection_store.dart';
 import 'package:tcgp_trading_app/config/app_colors.dart';
 import 'package:tcgp_trading_app/models/card.dart';
 import 'package:tcgp_trading_app/models/message.dart';
@@ -16,6 +19,8 @@ import 'package:tcgp_trading_app/widgets/chat_screen/chat_text_bubble.dart';
 import 'package:tcgp_trading_app/widgets/chat_screen/chat_trade_bubble.dart';
 import 'package:tcgp_trading_app/widgets/chat_screen/chat_friend_id_bubble.dart';
 import 'package:tcgp_trading_app/widgets/chat_screen/chat_trade_result_bubble.dart';
+import 'package:tcgp_trading_app/widgets/chat_screen/chat_trade_completed_bubble.dart';
+import 'package:tcgp_trading_app/widgets/chat_screen/complete_trade_dialog.dart';
 import 'package:tcgp_trading_app/widgets/chat_screen/chat_next_steps_bubble.dart';
 import 'package:tcgp_trading_app/widgets/shared/app_dialog.dart';
 import 'package:tcgp_trading_app/utils/constants.dart';
@@ -64,6 +69,14 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _error;
   final Set<String> _processingTradeIds = {};
   bool _sendingProposal = false;
+
+  /// True from tapping Complete trade until its dialog closes, so a second
+  /// tap doesn't open another dialog. Not shown: the button stays as it is.
+  bool _completeTradeDialogOpen = false;
+
+  /// The trade proposals the user has marked as completed, from [_messages].
+  /// Recomputed on every build.
+  Set<String> _proposalsICompleted = const {};
 
   Map<String, PocketCard> _cardMap = {};
   String _myPlayerName = '';
@@ -416,18 +429,62 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  void _showConfirmTradeDialog() {
-    showAppDialog(
-      context: context,
-      title: 'Confirm trade',
-      content: const Text('Did you complete the trade in-game?'),
-      cancelText: 'Not yet',
-      primaryText: 'Confirm',
-      centerContent: true,
-      onPrimaryAction: () {
-        // TODO: handle trade confirmation
-      },
-    );
+  /// Whether the user can still mark [proposal] as completed: it is an
+  /// accepted trade proposal they haven't marked yet.
+  bool _canComplete(Message proposal) =>
+      proposal.body is TradeProposal &&
+      (proposal.body as TradeProposal).isAccepted &&
+      !_proposalsICompleted.contains(proposal.id);
+
+  /// Opens the Complete trade dialog for the accepted trade proposal in
+  /// [proposal]. Completing posts the trade completion and re-reads the
+  /// collection the server tidied.
+  Future<void> _showCompleteTradeDialog(Message proposal) async {
+    final userId = _currentUserId;
+    if (userId == null || _completeTradeDialogOpen) return;
+    _completeTradeDialogOpen = true;
+    try {
+      // Re-read the collection so the dialog offers only removals that are
+      // still possible. If the read fails, the last known collection is used;
+      // the server checks again either way.
+      final store = CollectionStore();
+      await store.refresh();
+      if (!mounted) return;
+      final completion = TradeCompletion.of(proposal,
+          myUserId: userId, collection: store.collection);
+      if (completion == null) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (_) => CompleteTradeDialog(
+          completion: completion,
+          sentCardName:
+              _cardMap[completion.sentCardId]?.name ?? completion.sentCardId,
+          receivedCardName: _cardMap[completion.receivedCardId]?.name ??
+              completion.receivedCardId,
+          onComplete: ({required removeListing, required removeWishlist}) async {
+            final message = await _chatService.completeTrade(
+              proposal.id,
+              removeListing: removeListing,
+              removeWishlist: removeWishlist,
+            );
+            _onNewMessage(message);
+            if (removeListing || removeWishlist) {
+              unawaited(store.refresh());
+            }
+          },
+        ),
+      );
+    } finally {
+      _completeTradeDialogOpen = false;
+    }
+  }
+
+  Message? _messageWithId(String id) {
+    for (final m in _messages) {
+      if (m.id == id) return m;
+    }
+    return null;
   }
 
   String get _otherPlayerName =>
@@ -486,6 +543,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildScaffold(BuildContext context) {
+    final userId = _currentUserId;
+    _proposalsICompleted =
+        userId == null ? const {} : proposalsCompletedBy(userId, _messages);
     return Scaffold(
       appBar: ChatAppBar(
         displayName: _otherPlayerName,
@@ -550,6 +610,9 @@ class _ChatScreenState extends State<ChatScreen> {
           createdAt: msg.createdAt,
           onAccept: () => _respondToTrade(msg, TradeOutcome.accepted),
           onDeny: () => _respondToTrade(msg, TradeOutcome.denied),
+          onComplete: _canComplete(msg)
+              ? () => _showCompleteTradeDialog(msg)
+              : null,
         );
 
       case TradeResult result:
@@ -562,14 +625,29 @@ class _ChatScreenState extends State<ChatScreen> {
           createdAt: msg.createdAt,
         );
         if (result.outcome != TradeOutcome.accepted) return resultBubble;
+        final proposal = _messageWithId(result.proposalMessageId);
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             resultBubble,
             ChatNextStepsBubble(
-              onConfirmTrade: () => _showConfirmTradeDialog(),
+              onCompleteTrade: proposal != null && _canComplete(proposal)
+                  ? () => _showCompleteTradeDialog(proposal)
+                  : null,
             ),
           ],
+        );
+
+      case TradeCompleted completed:
+        final proposal = switch (_messageWithId(completed.proposalMessageId)) {
+          Message(body: final TradeProposal body) => body,
+          _ => null,
+        };
+        return ChatTradeCompletedBubble(
+          actorPlayerName: senderName,
+          isMine: isMine,
+          offerCard: _cardMap[proposal?.offerCardId],
+          receiveCard: _cardMap[proposal?.receiveCardId],
         );
 
       case FriendIdShare share:

@@ -62,6 +62,10 @@ _Avoid_: trade message, TRADE message, trade request
 The chat message that records how the other player answered a trade proposal: accepted or denied. Only the server posts it, as sent by the player who answered.
 _Avoid_: trade confirmation, TRADERESULT
 
+**Completed trade**:
+An accepted trade proposal that a player has marked as done after finishing the trade in-game. Each player marks only their own side, once, and it counts as a completed trade for that player as soon as they mark it; the other player doesn't have to. Marking it can also remove the card they sent from their listings and the whole wishlist entry of the card they received. The chat shows it as a trade completion message, posted only by the server.
+_Avoid_: confirmed trade, finished trade, trade confirmation
+
 **Friend ID share**:
 A chat message carrying the sender's in-game Friend ID, so the other player can add them as a friend before trading.
 _Avoid_: friend ID message, FRIENDID

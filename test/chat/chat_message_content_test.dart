@@ -59,6 +59,7 @@ void main() {
         receiveCardId: 'A1-002',
       ),
       FriendIdShare('123456789012'),
+      TradeCompleted(proposalMessageId: 'msg-1'),
     ];
 
     for (final content in contents) {
@@ -86,6 +87,17 @@ void main() {
         offerCardId: 'A1-001',
         receiveCardId: 'A1-002',
       ),
+    );
+  });
+
+  test('fromRow reads a trade completion written by the complete RPC', () {
+    expect(
+      ChatMessageContent.fromRow({
+        'kind': 'trade_completed',
+        'content': null,
+        'payload': {'proposal_message_id': 'msg-1'},
+      }),
+      const TradeCompleted(proposalMessageId: 'msg-1'),
     );
   });
 
@@ -132,6 +144,10 @@ void main() {
           'receive_card_id': 'A1-002',
         },
       },
+      'a trade completion missing its proposal': {
+        'kind': 'trade_completed',
+        'payload': <String, dynamic>{},
+      },
       'a Friend ID share with a number instead of a string': {
         'kind': 'friend_id',
         'payload': {'friend_id': 123456789012},
@@ -171,5 +187,18 @@ void main() {
       ).isPending,
       isFalse,
     );
+  });
+
+  test('only an accepted trade proposal can be completed', () {
+    TradeProposal withStatus(TradeProposalStatus status) => TradeProposal(
+          offerCardId: 'A1-001',
+          offerLanguage: 'JPN',
+          receiveCardId: 'A1-002',
+          receiveLanguage: 'FRA',
+          status: status,
+        );
+    expect(withStatus(TradeProposalStatus.accepted).isAccepted, isTrue);
+    expect(withStatus(TradeProposalStatus.pending).isAccepted, isFalse);
+    expect(withStatus(TradeProposalStatus.denied).isAccepted, isFalse);
   });
 }

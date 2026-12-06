@@ -3,9 +3,11 @@ import 'package:tcgp_trading_app/config/app_colors.dart';
 import 'package:tcgp_trading_app/utils/constants.dart';
 
 class ChatNextStepsBubble extends StatelessWidget {
-  final VoidCallback? onConfirmTrade;
+  /// Opens the Complete trade dialog. Null hides the button, as once the
+  /// player has marked the trade as completed.
+  final VoidCallback? onCompleteTrade;
 
-  const ChatNextStepsBubble({super.key, this.onConfirmTrade});
+  const ChatNextStepsBubble({super.key, this.onCompleteTrade});
 
   @override
   Widget build(BuildContext context) {
@@ -49,20 +51,22 @@ class ChatNextStepsBubble extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Confirm the trade',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      height: 1.3,
+                  const Flexible(
+                    child: Text(
+                      'Mark the trade as completed',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        height: 1.3,
+                      ),
                     ),
                   ),
-                  if (onConfirmTrade != null) ...[
+                  if (onCompleteTrade != null) ...[
                     const SizedBox(width: 8),
                     SizedBox(
                       height: 26,
                       child: OutlinedButton(
-                        onPressed: onConfirmTrade,
+                        onPressed: onCompleteTrade,
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(
                             color: AppColors.primary,
@@ -75,7 +79,7 @@ class ChatNextStepsBubble extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                         ),
                         child: const Text(
-                          'Confirm',
+                          'Complete',
                           style: TextStyle(fontSize: 11),
                         ),
                       ),
