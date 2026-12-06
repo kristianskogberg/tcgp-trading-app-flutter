@@ -30,6 +30,20 @@ jobs:
           cp .env.example .env.prod
           cp supabase/.env.example supabase/.env
 
+      # lib/firebase_options.dart is local-only (see the README), but
+      # lib/main.dart imports it and some tests import main.dart. A stub lets
+      # them compile; the tests never initialise Firebase.
+      - name: Stub Firebase options
+        run: |
+          cat > lib/firebase_options.dart <<'EOF'
+          import 'package:firebase_core/firebase_core.dart';
+
+          class DefaultFirebaseOptions {
+            static FirebaseOptions get currentPlatform =>
+                throw UnsupportedError('Firebase is not configured in CI.');
+          }
+          EOF
+
       - uses: supabase/setup-cli@v1
         with:
           # Match the CLI used locally: config.toml uses 3.x keys.
