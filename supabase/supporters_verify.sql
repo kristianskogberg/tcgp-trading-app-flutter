@@ -27,6 +27,7 @@ DECLARE
   v_a UUID := current_setting('verify.user_a')::uuid;
   v_b UUID := current_setting('verify.user_b')::uuid;
   v_rejected BOOLEAN;
+  v_result BOOLEAN;
   v_source TEXT;
   v_count INT;
 BEGIN
@@ -90,10 +91,12 @@ BEGIN
   END IF;
 
   -- The first source is kept ----------------------------------------------
-  IF grant_supporter(v_b, 'beta') IS DISTINCT FROM true THEN
+  v_result := grant_supporter(v_b, 'beta');
+  IF v_result IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Check failed: granting B did not report a new Supporter';
   END IF;
-  IF grant_supporter(v_b, 'purchase') IS DISTINCT FROM false THEN
+  v_result := grant_supporter(v_b, 'purchase');
+  IF v_result IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Check failed: granting B twice reported a new Supporter';
   END IF;
   SELECT source INTO v_source FROM supporters WHERE user_id = v_b;
@@ -102,13 +105,17 @@ BEGIN
   END IF;
 
   -- A refund takes away only Supporter from a purchase --------------------
-  IF revoke_purchase_supporter(v_b) IS DISTINCT FROM false
+  -- Each revoke runs in its own statement: a query that called it and also
+  -- read supporters would still see the row as it was before the delete.
+  v_result := revoke_purchase_supporter(v_b);
+  IF v_result IS DISTINCT FROM false
      OR NOT EXISTS (SELECT 1 FROM supporters WHERE user_id = v_b) THEN
     RAISE EXCEPTION 'Check failed: a refund took away B''s beta Supporter';
   END IF;
 
   PERFORM grant_supporter(v_a, 'purchase');
-  IF revoke_purchase_supporter(v_a) IS DISTINCT FROM true
+  v_result := revoke_purchase_supporter(v_a);
+  IF v_result IS DISTINCT FROM true
      OR EXISTS (SELECT 1 FROM supporters WHERE user_id = v_a) THEN
     RAISE EXCEPTION 'Check failed: a refund kept A''s purchase Supporter';
   END IF;
