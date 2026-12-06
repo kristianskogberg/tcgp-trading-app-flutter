@@ -88,6 +88,20 @@ supabase db push                       # asks before applying; production is the
 `supabase db push` applies only the migrations production hasn't recorded
 yet. `supabase db reset` without `--linked` only ever touches the local stack.
 
+> **Before the first `supabase db push`:** production must record the
+> baseline as already applied. Otherwise `db push` would run the whole
+> baseline against it. Run this once (it changes only the migration history
+> table, not the schema). It also retires four migrations from May 2026 that
+> production lists but that have no local file:
+>
+> ```powershell
+> supabase migration repair --status reverted 20260501154811 20260501155315 20260501155935 20260501160014
+> supabase migration repair --status applied 20261206000000
+> supabase migration list   # every row should now have Local and Remote filled in
+> ```
+>
+> Remove this note once it's done.
+
 ## Tests
 
 ```powershell

@@ -8,7 +8,8 @@
 -- userA and userB are always a trade match with each other:
 --   userA lists Gengar (A1-122) and wishlists Gardevoir (A1-132),
 --   userB lists Gardevoir and wishlists Gengar.
--- Both cards are ◊◊◊ and in English, so it is a perfect trade both ways.
+-- Both cards are ◊◊◊ and in English, so each sees the other as a Perfect
+-- match.
 -- No chat threads, completed trades or supporter rows: tests make those.
 
 -- 1. Cards --------------------------------------------------------------------
@@ -109,19 +110,21 @@ VALUES
   ('00000000-0000-0000-0000-00000000000b', 'userB', 5555666677778888, 'eevee.png', 'ENG');
 
 -- 4. Listings and wishlists -------------------------------------------------
+-- As save_collection_changes() would store them: a listing is in exactly one
+-- language, and a wishlist entry may be in any language (ANY).
 INSERT INTO public.user_cards (user_id, card_id, type, language)
 VALUES
   -- userA
   ('00000000-0000-0000-0000-00000000000a', 'A1-122', 'listing',  'ENG'), -- Gengar: the match
   ('00000000-0000-0000-0000-00000000000a', 'A1-132', 'wishlist', 'ENG'), -- Gardevoir: the match
-  ('00000000-0000-0000-0000-00000000000a', 'A1-002', 'listing',  'ANY'),
+  ('00000000-0000-0000-0000-00000000000a', 'A1-002', 'listing',  'JPN'),
   ('00000000-0000-0000-0000-00000000000a', 'A1-063', 'listing',  'ENG'),
   ('00000000-0000-0000-0000-00000000000a', 'A1-129', 'wishlist', 'ANY'),
   ('00000000-0000-0000-0000-00000000000a', 'A1-227', 'wishlist', 'ENG'),
   -- userB
   ('00000000-0000-0000-0000-00000000000b', 'A1-132', 'listing',  'ENG'), -- Gardevoir: the match
   ('00000000-0000-0000-0000-00000000000b', 'A1-122', 'wishlist', 'ENG'), -- Gengar: the match
-  ('00000000-0000-0000-0000-00000000000b', 'A1-004', 'listing',  'ANY'),
+  ('00000000-0000-0000-0000-00000000000b', 'A1-004', 'listing',  'DEU'),
   ('00000000-0000-0000-0000-00000000000b', 'A1-239', 'listing',  'ENG'),
   ('00000000-0000-0000-0000-00000000000b', 'A1-173', 'wishlist', 'ANY'),
   ('00000000-0000-0000-0000-00000000000b', 'A1-080', 'wishlist', 'ENG');

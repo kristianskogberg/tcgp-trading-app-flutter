@@ -54,7 +54,8 @@ Collection collectionFromCache(Map<String, dynamic> json) {
 }
 
 /// The `p_changes` argument of the `save_collection_changes` RPC: the desired
-/// state of each changed card. See supabase/archive/save_collection_changes.sql.
+/// state of each changed card. See
+/// supabase/archive/save_collection_changes.sql.
 List<Map<String, dynamic>> changesToSavePayload(
   Map<String, CardState> changes,
 ) =>

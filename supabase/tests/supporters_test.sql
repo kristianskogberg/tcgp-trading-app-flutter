@@ -6,7 +6,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
 
-SELECT plan(17);
+SELECT plan(19);
 
 -- As userA ======================================================================
 SELECT set_config('request.jwt.claims', json_build_object(
@@ -106,6 +106,21 @@ SELECT throws_ok(
      WHERE user_id = '00000000-0000-0000-0000-00000000000a' $$,
   '42501', NULL,
   'a client cannot remove their own Supporter row');
+
+-- As userB ======================================================================
+SELECT set_config('request.jwt.claims', json_build_object(
+  'sub', '00000000-0000-0000-0000-00000000000b',
+  'role', 'authenticated')::text, true);
+
+SELECT is(
+  (SELECT source FROM supporters
+   WHERE user_id = '00000000-0000-0000-0000-00000000000b'), 'beta',
+  'userB sees their own Supporter row');
+
+SELECT ok(
+  NOT EXISTS (SELECT 1 FROM supporters
+              WHERE user_id = '00000000-0000-0000-0000-00000000000a'),
+  'userB cannot tell that userA is a Supporter');
 
 -- As an anonymous visitor ====================================================
 SET LOCAL ROLE anon;
